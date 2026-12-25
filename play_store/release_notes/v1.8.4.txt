@@ -1,0 +1,24 @@
+<ko-KR>
+v1.8.4 새 아이콘, 데이터 보호 수정
+
+변경
+• 앱 아이콘을 새 그림으로 바꿨습니다
+• 성경 가져오기가 중간에 끊겨 일부 책·장이 비어 있던 경우, 다음 실행에서 빠진 절을 이어서 채웁니다
+• 손상된 백업을 복원하다 실패해도 기존 메모·하이라이트·읽기 기록이 지워지지 않습니다
+• 검색어의 %와 _를 입력한 글자 그대로 찾습니다
+• 검색 결과·메모에서 본문으로 이동하면 해당 장이 열립니다(이전에는 1장이 열렸습니다)
+
+메모·하이라이트·연구 데이터는 그대로 유지됩니다.
+</ko-KR>
+<en-US>
+v1.8.4 New icon, data-safety fixes
+
+Changes
+• New app icon
+• If the first Bible import was interrupted and left chapters empty, the next launch fills in the missing verses
+• A failed restore from a damaged backup no longer erases your existing notes, highlights, and reading history
+• Search treats % and _ as literal characters
+• Opening a passage from search results or notes goes to the right chapter (it used to open chapter 1)
+
+Your notes, highlights, and study data are preserved.
+</en-US>
