@@ -1,5 +1,17 @@
 # Veritas Bible 진행 기록
 
+## 2026-12-25 - 런처 아이콘 교체 및 v1.8.4 릴리즈 준비 (#64)
+
+- GitHub Issue #64 `런처 아이콘 교체 및 v1.8.4 릴리즈 준비` 생성.
+- 새 아이콘 원본 `art/icon-1024.png`·`art/icon-512.png` 추가. 적응형 아이콘을 전경 `drawable-nodpi/ic_launcher_art.webp` + 배경색 `@color/ic_launcher_art_bg`(`#151E56`)로 바꾸고, mipmap 5개 밀도의 `ic_launcher`·`ic_launcher_round` WebP를 같은 그림으로 다시 만듦.
+- 테마 아이콘(단색) 레이어 `drawable-nodpi/ic_launcher_art_mono.webp` 추가: 새 그림의 밝기를 불투명도로 옮긴 것으로, 전경과 위치·크기가 같음. 예전 단색 레이어는 예전 전경 PNG를 그대로 가리켜 안전 영역을 넘는 덩어리로 보였음.
+- 더 쓰는 곳이 없는 `drawable/ic_launcher_foreground.png`·`ic_launcher_background.png` 삭제.
+- GitHub Pages 랜딩 페이지 아이콘 `docs/assets/veritas-icon.png`(512×512 PNG)을 새 그림으로 교체. Play Console 등록용 `play_store/assets/`는 그대로 둠(등록정보의 아이콘을 바꿀 때 함께 교체).
+- `scripts/generate_app_assets.py`는 예전 아이콘을 그리는 스크립트라 다시 실행하면 mipmap 비트맵이 예전 그림으로 돌아감(이번 작업에서는 고치지 않음).
+- `app/build.gradle.kts` 버전을 `versionName 1.8.4`, `versionCode 9`로 갱신.
+- `docs/releases/v1.8.4.md`, `play_store/release_notes/v1.8.4.txt` 작성: 새 아이콘과 v1.8.3 이후 릴리즈되지 않은 #62 수정을 담음. `.\scripts\validate_release_version.ps1 v1.8.4` 검증 성공(`ko-KR 265/500`, `en-US 486/500`).
+- 로컬 Gradle 빌드는 하지 않고 PR의 `Android CI`(단위 테스트 + 디버그 빌드)로 검증. 태그·GitHub Release·Play 업로드는 PR 머지 후 별도 진행.
+
 ## 2026-12-03 - 데이터 손실·검색·본문 이동 결함 수정 (#62)
 
 - GitHub Issue #62 생성.
