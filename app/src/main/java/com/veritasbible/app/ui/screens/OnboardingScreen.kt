@@ -18,7 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.veritasbible.app.ui.BibleViewModel
+import com.veritasbible.app.ui.tr
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -26,7 +28,7 @@ fun OnboardingScreen(
     viewModel: BibleViewModel,
     modifier: Modifier = Modifier
 ) {
-    var currentPage by remember { mutableStateOf(0) }
+    var currentPage by rememberSaveable { mutableStateOf(0) }
     val isBibleDownloaded by viewModel.isBibleDownloaded.collectAsState()
     val isDownloading by viewModel.isDownloading.collectAsState()
     val downloadProgress by viewModel.downloadProgress.collectAsState()
@@ -122,7 +124,7 @@ fun OnboardingScreen(
                         modifier = Modifier.testTag("onboarding_prev_button")
                     ) {
                         Text(
-                            text = "이전",
+                            text = tr("onb_prev"),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -149,7 +151,7 @@ fun OnboardingScreen(
                         )
                     ) {
                         Text(
-                            text = "시작하기",
+                            text = tr("onb_start"),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -169,7 +171,7 @@ fun OnboardingScreen(
                             .height(48.dp)
                     ) {
                         Text(
-                            text = "다음",
+                            text = tr("onb_next"),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -222,7 +224,7 @@ fun OnboardingWelcomePage() {
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "진리를 더 깊이 있게 묵상하고 안전하게 기록하는 일대일 연구 파트너",
+            text = tr("onb_welcome_tagline"),
             fontSize = 15.sp,
             lineHeight = 22.sp,
             fontWeight = FontWeight.Bold,
@@ -234,7 +236,7 @@ fun OnboardingWelcomePage() {
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "모든 묵상 노트와 읽기 기록은 기기에만 저장되며 외부로 전송되지 않습니다. 완전한 오프라인 환경에서 동작하는 개인 성경 연구 앱입니다.",
+            text = tr("onb_welcome_desc"),
             fontSize = 13.sp,
             lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -271,7 +273,7 @@ fun OnboardingSecurityPage() {
         Spacer(modifier = Modifier.height(32.dp))
 
         Text(
-            text = "오프라인 우선 · 개인 정보 우선",
+            text = tr("onb_privacy_title"),
             fontSize = 22.sp,
             fontWeight = FontWeight.Black,
             color = MaterialTheme.colorScheme.onSurface,
@@ -281,7 +283,7 @@ fun OnboardingSecurityPage() {
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "묵상 기록은 기기 안에서만 보관됩니다.",
+            text = tr("onb_privacy_desc"),
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
@@ -297,11 +299,11 @@ fun OnboardingSecurityPage() {
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                SecurityFeatureRow(icon = Icons.Filled.Lock, text = "노트는 기기 내부에서 AES 암호화 후 저장")
+                SecurityFeatureRow(icon = Icons.Filled.Lock, text = tr("onb_feature_notes"))
                 Spacer(modifier = Modifier.height(10.dp))
-                SecurityFeatureRow(icon = Icons.Filled.WifiOff, text = "성경 본문과 노트 모두 오프라인 동작")
+                SecurityFeatureRow(icon = Icons.Filled.WifiOff, text = tr("onb_feature_offline"))
                 Spacer(modifier = Modifier.height(10.dp))
-                SecurityFeatureRow(icon = Icons.Filled.SettingsBackupRestore, text = "원하는 시점에 비밀번호로 백업 파일 내보내기/가져오기")
+                SecurityFeatureRow(icon = Icons.Filled.SettingsBackupRestore, text = tr("onb_feature_backup"))
             }
         }
     }
@@ -365,7 +367,7 @@ fun OnboardingDownloadPage(
         Spacer(modifier = Modifier.height(28.dp))
 
         Text(
-            text = "성경 데이터 준비",
+            text = tr("onb_data_title"),
             fontSize = 22.sp,
             fontWeight = FontWeight.Black,
             color = MaterialTheme.colorScheme.onSurface,
@@ -375,7 +377,7 @@ fun OnboardingDownloadPage(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "앱에 내장된 한국어·영어 성경 본문을 기기의 로컬 데이터베이스로 가져오는 중입니다. 잠시만 기다려주세요.",
+            text = tr("onb_data_desc"),
             fontSize = 13.sp,
             lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -400,7 +402,7 @@ fun OnboardingDownloadPage(
                 Icon(imageVector = Icons.Filled.Download, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "성경 본문 가져오기",
+                    text = tr("onb_data_card_title"),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -421,7 +423,7 @@ fun OnboardingDownloadPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isBibleDownloaded) "준비 완료" else "본문 가져오는 중...",
+                            text = tr(if (isBibleDownloaded) "onb_data_ready" else "onb_data_importing"),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary

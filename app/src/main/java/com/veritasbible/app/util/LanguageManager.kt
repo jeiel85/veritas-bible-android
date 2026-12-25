@@ -1,8 +1,7 @@
 package com.veritasbible.app.util
 
 object LanguageManager {
-    fun getTranslation(key: String, language: String): String {
-        val en = mapOf(
+    private val en: Map<String, String> = mapOf(
             // Tabs
             "tab_reader" to "Bible",
             "tab_search" to "Search",
@@ -24,11 +23,11 @@ object LanguageManager {
             "reading_index_loading" to "Loading index database...",
             
             // Search screen
-            "search_title" to "Deep Corpus Search",
-            "search_placeholder" to "Search keyword (e.g., God, Jesus)...",
+            "search_title" to "Bible Search",
+            "search_placeholder" to "Enter a search term (at least 2 characters, e.g. 'light', 'love')...",
             "search_no_results" to "No search results match the query.",
             "search_min_chars" to "Enter at least 2 characters to start search",
-            "search_total_results" to "found %d instances in text.",
+            "search_total_results" to "%d results found",
             
             // Dashboard
             "dashboard_title" to "Analytics Dashboard",
@@ -48,7 +47,7 @@ object LanguageManager {
             "db_seconds_suffix" to " min",
             
             // Notes
-            "notes_title" to "Encrypted Study Notes",
+            "notes_title" to "My Study Notes",
             "notes_add_placeholder" to "Write your thoughts on %s %d:%d...",
             "notes_save_btn" to "Secure Note",
             "notes_empty_state" to "No study notes matching current filters.",
@@ -323,10 +322,124 @@ object LanguageManager {
             "study_proposition_link_markups" to "Linked markups (optional, multi-select)",
             "study_proposition_link_divisions" to "Linked divisions (optional, multi-select)",
             "study_application_due_unset" to "(no date)",
-            "study_application_due_clear" to "Clear date"
+            "study_application_due_clear" to "Clear date",
+
+            // 화면·안내 문구 (v1.8.5)
+            "app_initializing" to "Initializing Veritas Bible...",
+            "search_guide_title" to "On-device search",
+            "search_guide_desc" to "Search runs on the database stored on this device, so it works without an internet connection. Korean and English text are searched together.",
+            "search_no_results_title" to "No results",
+            "search_no_results_desc" to "No verse matches '%s'. Try a different word.",
+            "notes_search_placeholder" to "Search saved notes...",
+            "notes_empty_filtered_title" to "No matching notes",
+            "notes_empty_title" to "No notes yet",
+            "notes_empty_filtered_desc" to "Try a different search term.",
+            "notes_empty_desc" to "Select a verse in the reader and tap 'Note' to write one.",
+            "notes_count" to "%d notes saved",
+            "notes_go_to_verse" to "Go to verse ↗",
+            "notes_date_pattern" to "yyyy-MM-dd HH:mm",
+            "notes_delete_confirm_title" to "Delete note",
+            "notes_delete_confirm_desc" to "Delete the note on %s? This cannot be undone.",
+            "reader_loading_title" to "Loading scripture...",
+            "reader_no_data_title" to "Bible data is not installed",
+            "reader_loading_desc" to "Loading the text from the on-device database.",
+            "reader_no_data_desc" to "Load the Bible text bundled with the app into the on-device database.",
+            "reader_load_data_btn" to "Load Bible data",
+            "reader_share_btn" to "Share",
+            "reader_copy_btn" to "Copy",
+            "reader_share_chooser" to "Share verse",
+            "reader_copied_single" to "Verse copied to clipboard.",
+            "reader_copied_range" to "%d verses copied to clipboard.",
+            "dash_title" to "Reading Dashboard",
+            "dash_total_verses" to "Verses read",
+            "dash_unit_verses" to "v",
+            "dash_total_chapters" to "Chapters read",
+            "dash_unit_chapters" to "ch",
+            "dash_total_time" to "Study time",
+            "dash_unit_minutes" to "min",
+            "dash_history_title" to "Recent reading log",
+            "dash_history_empty" to "No reading recorded yet. Reading in the Bible reader adds a daily entry here.",
+            "dash_goal_dialog_title" to "Set chapter goal",
+            "dash_goal_dialog_desc" to "Enter the number of chapters to aim for. Progress is calculated from the chapters read so far.",
+            "dash_goal_field_label" to "Target chapters",
+            "dash_goal_set_btn" to "Set goal",
+            "dash_streak_title" to "Study streak",
+            "dash_streak_active" to "%d-day study streak! 🔥",
+            "dash_streak_empty" to "Start today's reading!",
+            "dash_goal_progress_title" to "Goal progress",
+            "dash_goal_change_btn" to "Change goal",
+            "dash_goal_progress_desc" to "%2\$d of %1\$d chapters read",
+            "dash_graph_title" to "Recent reading (verses per day)",
+            "dash_graph_empty_label" to "None",
+            "dash_log_chapters" to "%d chapters completed",
+            "dash_log_verses" to "%d v",
+            "dash_log_read_label" to "read",
+            "dash_log_minutes" to "%d min",
+            "dash_log_time_label" to "study",
+            "onb_prev" to "Back",
+            "onb_start" to "Get started",
+            "onb_next" to "Next",
+            "onb_welcome_tagline" to "A personal study companion for reading scripture closely and keeping your notes",
+            "onb_welcome_desc" to "All notes and reading records stay on this device and are never sent anywhere. This is a personal Bible study app that works fully offline.",
+            "onb_privacy_title" to "Offline first · Privacy first",
+            "onb_privacy_desc" to "Your study records are kept only on this device.",
+            "onb_feature_notes" to "Notes stay on this device (encrypted with an app-built-in key)",
+            "onb_feature_offline" to "Scripture and notes both work offline",
+            "onb_feature_backup" to "Export or import a password-encrypted backup whenever you like",
+            "onb_data_title" to "Preparing Bible data",
+            "onb_data_desc" to "Importing the Korean and English Bible text bundled with the app into the on-device database. Please wait a moment.",
+            "onb_data_card_title" to "Importing Bible text",
+            "onb_data_ready" to "Ready",
+            "onb_data_importing" to "Importing...",
+            "settings_privacy_title" to "Offline-only storage",
+            "settings_privacy_desc" to "Notes, highlights and reading records are never sent over the network; they are kept only in this app's private storage on this device. Note text is stored encrypted with a key built into the app (this is not a password lock); highlights, statistics and study data are not encrypted.",
+            "settings_export_desc" to "Creates a backup string AES-encrypted with a password you choose.",
+            "settings_import_desc" to "Restores earlier data from a backup string and the password it was created with.",
+            "settings_wipe_section" to "Permanent deletion",
+            "settings_wipe_title" to "Permanently delete notes, highlights and reading records",
+            "settings_wipe_desc" to "Deletes all verse notes, highlights and daily reading records, and resets the goal to its default. Study data in the Study tab is not deleted. This cannot be undone.",
+            "settings_offline_tagline" to "Fully offline · Local-only data",
+            "backup_export_title" to "Create encrypted backup",
+            "backup_export_desc" to "Enter a password to encrypt the backup. You will need the same password to restore it.",
+            "backup_password_label" to "Backup password",
+            "backup_export_ready" to "The backup string is ready. Keep it with the Copy or Share button below.",
+            "backup_cipher_label" to "Encrypted backup string",
+            "backup_msg_password_required" to "Please enter a password.",
+            "backup_create_btn" to "Create backup",
+            "backup_msg_copied" to "Backup string copied to clipboard.",
+            "backup_share_btn" to "Share",
+            "backup_import_title" to "Restore from backup",
+            "backup_import_desc" to "Paste the backup string below and enter the password used when it was created.",
+            "backup_import_payload_label" to "Paste backup string",
+            "backup_import_password_label" to "Backup password",
+            "backup_import_wipe_study" to "Replace existing study data",
+            "backup_import_wipe_study_on" to "All study sessions, observations, markups, interpretations, propositions, outlines, applications and tags are cleared before restoring. Existing study data will be lost.",
+            "backup_import_wipe_study_off" to "Default: study items in the backup are merged with existing data (same IDs are overwritten, others are kept).",
+            "backup_msg_import_fields_required" to "Enter both the backup string and the password.",
+            "backup_import_btn" to "Restore",
+            "wipe_confirm_title" to "Confirm deletion",
+            "wipe_confirm_desc" to "All verse notes, highlights and reading records (statistics and streak) will be deleted from this device and the goal reset to its default. Study data in the Study tab is kept. This cannot be undone. Continue?",
+            "wipe_confirm_btn" to "Delete all",
+            "purge_bible_confirm_title" to "Remove Bible data?",
+            "purge_bible_confirm_desc" to "This removes the Bible text installed on this device. Highlights on the text are lost with it, and markups attached to verses in Study will not reconnect to their verses even after the text is loaded again. Notes and reading records are kept. The text can be loaded again from Settings.",
+            "vm_prepare_library" to "Preparing the offline Bible library...",
+            "vm_loading_bundled" to "Loading bundled scripture...",
+            "vm_importing_verses" to "Importing verses (%s)",
+            "vm_setup_complete" to "Setup complete. The offline Bible is ready.",
+            "vm_bible_cleared" to "Bible text removed. You can load it again from Settings.",
+            "vm_note_saved" to "Note saved.",
+            "vm_note_deleted" to "Note deleted.",
+            "vm_goal_updated" to "Reading goal set to %d chapters.",
+            "vm_all_data_wiped" to "All notes, highlights and reading records were deleted.",
+            "vm_wipe_failed" to "Could not delete: %s",
+            "vm_backup_created" to "Encrypted backup created.",
+            "vm_backup_failed" to "Backup failed: %s",
+            "vm_restore_done_wiped" to "Study data was replaced from the backup.",
+            "vm_restore_done" to "Backup restored.",
+            "vm_restore_failed" to "Restore failed: wrong password or damaged data."
         )
 
-        val ko = mapOf(
+    private val ko: Map<String, String> = mapOf(
             // Tabs
             "tab_reader" to "성경읽기",
             "tab_search" to "검색",
@@ -348,11 +461,11 @@ object LanguageManager {
             "reading_index_loading" to "로컬 묵상 데이터 읽는 중...",
             
             // Search screen
-            "search_title" to "성경 정본 정밀 수색",
-            "search_placeholder" to "수색 키워드 입력 (예: 하나님, 예수)...",
+            "search_title" to "성경 검색",
+            "search_placeholder" to "검색어를 입력해 주세요 (최소 2글자: 예: '빛', '사랑', 'eternal')...",
             "search_no_results" to "질의어와 일치하는 성경 구절이 없습니다.",
             "search_min_chars" to "최소 2글자 이상 입력해 주십시오",
-            "search_total_results" to "%d개의 절이 발견되었습니다.",
+            "search_total_results" to "검색 결과: %d건 발견",
             
             // Dashboard
             "dashboard_title" to "연구 통계 대시보드",
@@ -372,7 +485,7 @@ object LanguageManager {
             "db_seconds_suffix" to " 분",
             
             // Notes
-            "notes_title" to "암호화 연구 노트",
+            "notes_title" to "내 성경 연구 노트",
             "notes_add_placeholder" to "%s %d장 %d절 연구 묵상 작성...",
             "notes_save_btn" to "암호 보안 저장",
             "notes_empty_state" to "현재 필터와 일치하는 연구 노트가 없습니다.",
@@ -647,22 +760,147 @@ object LanguageManager {
             "study_proposition_link_markups" to "연결 마킹(선택, 다중)",
             "study_proposition_link_divisions" to "연결 단락(선택, 다중)",
             "study_application_due_unset" to "(지정 안 됨)",
-            "study_application_due_clear" to "날짜 지우기"
+            "study_application_due_clear" to "날짜 지우기",
+
+            // 화면·안내 문구 (v1.8.5)
+            "app_initializing" to "Veritas Bible 초기화 중...",
+            "search_guide_title" to "기기 안에서 찾는 검색",
+            "search_guide_desc" to "기기 안의 데이터베이스에서 찾으므로 인터넷 연결 없이 검색됩니다. 한글 본문과 영어 본문을 함께 찾습니다.",
+            "search_no_results_title" to "검색 결과 없음",
+            "search_no_results_desc" to "'%s' 와(과) 일치하는 절을 찾을 수 없습니다. 다른 단어를 입력해 주세요.",
+            "notes_search_placeholder" to "저장된 일지 및 묵상 내용 검색...",
+            "notes_empty_filtered_title" to "일치하는 메모 없음",
+            "notes_empty_title" to "작성된 묵상 노트가 없습니다",
+            "notes_empty_filtered_desc" to "다른 검색어 조합을 시도해 보세요.",
+            "notes_empty_desc" to "성경 리더 화면에서 구절을 선택한 뒤 '메모 작성'을 눌러 메모를 남겨 보세요.",
+            "notes_count" to "총 %d개의 노트 보관 중",
+            "notes_go_to_verse" to "본문 이동 ↗",
+            "notes_date_pattern" to "yyyy년 MM월 dd일 HH:mm",
+            "notes_delete_confirm_title" to "메모 삭제",
+            "notes_delete_confirm_desc" to "%s 메모를 삭제합니다. 삭제한 메모는 되돌릴 수 없습니다.",
+            "reader_loading_title" to "로컬 묵상 데이터 읽는 중...",
+            "reader_no_data_title" to "성경 데이터가 설치되지 않았습니다",
+            "reader_loading_desc" to "데이터베이스에서 본문을 불러오고 있습니다.",
+            "reader_no_data_desc" to "앱에 내장된 성경 본문을 기기 데이터베이스로 가져와 주십시오.",
+            "reader_load_data_btn" to "성경 기초 자료 가져오기",
+            "reader_share_btn" to "구절 공유",
+            "reader_copy_btn" to "복사",
+            "reader_share_chooser" to "성경 구절 공유",
+            "reader_copied_single" to "클립보드에 성경 구절이 복사되었습니다.",
+            "reader_copied_range" to "%d개 절을 클립보드에 복사했습니다.",
+            "dash_title" to "성경 독서 분석 대시보드",
+            "dash_total_verses" to "읽은 총 구절",
+            "dash_unit_verses" to "절",
+            "dash_total_chapters" to "묵상 누적 장수",
+            "dash_unit_chapters" to "장",
+            "dash_total_time" to "합산 공부 시간",
+            "dash_unit_minutes" to "분",
+            "dash_history_title" to "최근 독서 이력 일계표",
+            "dash_history_empty" to "아직 독서 기록이 없습니다. 성경 리더에서 본문을 읽으면 날짜별로 기록됩니다.",
+            "dash_goal_dialog_title" to "독서 장수 목표 기입",
+            "dash_goal_dialog_desc" to "목표로 삼을 장 수를 입력해 주세요. 지금까지 읽은 누적 장 수로 달성률을 계산합니다.",
+            "dash_goal_field_label" to "목표 묵상 장 수",
+            "dash_goal_set_btn" to "목표 설정",
+            "dash_streak_title" to "성경 공부 스트릭",
+            "dash_streak_active" to "%d일 연속 성경 연구 중! 🔥",
+            "dash_streak_empty" to "오늘의 말씀 공부를 시작해 보세요!",
+            "dash_goal_progress_title" to "목표 달성 진척도",
+            "dash_goal_change_btn" to "목표 변경",
+            "dash_goal_progress_desc" to "목표 %1\$d장 중 %2\$d장 완독",
+            "dash_graph_title" to "최근 독서 추이 (읽은 구절 수/일)",
+            "dash_graph_empty_label" to "준비",
+            "dash_log_chapters" to "%d개 장 완독",
+            "dash_log_verses" to "%d절",
+            "dash_log_read_label" to "읽음",
+            "dash_log_minutes" to "%d분",
+            "dash_log_time_label" to "묵상",
+            "onb_prev" to "이전",
+            "onb_start" to "시작하기",
+            "onb_next" to "다음",
+            "onb_welcome_tagline" to "진리를 더 깊이 있게 묵상하고 안전하게 기록하는 일대일 연구 파트너",
+            "onb_welcome_desc" to "모든 묵상 노트와 읽기 기록은 기기에만 저장되며 외부로 전송되지 않습니다. 완전한 오프라인 환경에서 동작하는 개인 성경 연구 앱입니다.",
+            "onb_privacy_title" to "오프라인 우선 · 개인 정보 우선",
+            "onb_privacy_desc" to "묵상 기록은 기기 안에서만 보관됩니다.",
+            "onb_feature_notes" to "노트는 기기 안에만 저장 (앱 내장 키로 암호화)",
+            "onb_feature_offline" to "성경 본문과 노트 모두 오프라인 동작",
+            "onb_feature_backup" to "원하는 시점에 비밀번호로 암호화한 백업 내보내기/가져오기",
+            "onb_data_title" to "성경 데이터 준비",
+            "onb_data_desc" to "앱에 내장된 한국어·영어 성경 본문을 기기의 로컬 데이터베이스로 가져오는 중입니다. 잠시만 기다려주세요.",
+            "onb_data_card_title" to "성경 본문 가져오기",
+            "onb_data_ready" to "준비 완료",
+            "onb_data_importing" to "본문 가져오는 중...",
+            "settings_privacy_title" to "오프라인 전용 저장",
+            "settings_privacy_desc" to "메모, 하이라이트, 읽기 기록은 네트워크로 전송되지 않고 이 기기의 앱 전용 저장소에만 보관됩니다. 메모 본문은 앱에 내장된 키로 암호화해 저장하며(비밀번호 잠금은 아닙니다), 하이라이트·통계·연구 자료는 암호화하지 않습니다.",
+            "settings_export_desc" to "직접 정한 비밀번호로 AES 암호화한 백업 문자열을 만듭니다.",
+            "settings_import_desc" to "백업 문자열과 만들 때 정한 비밀번호를 입력해 이전 데이터를 복원합니다.",
+            "settings_wipe_section" to "영구 삭제",
+            "settings_wipe_title" to "메모·하이라이트·읽기 기록 영구 삭제",
+            "settings_wipe_desc" to "구절 메모, 하이라이트, 일별 읽기 기록을 모두 지우고 목표를 기본값으로 되돌립니다. 성경 연구 탭의 연구 자료는 지우지 않습니다. 복구할 수 없습니다.",
+            "settings_offline_tagline" to "완전 오프라인 · 로컬 전용 데이터",
+            "backup_export_title" to "암호화 백업 생성",
+            "backup_export_desc" to "백업을 암호화할 비밀번호를 입력하세요. 나중에 복원할 때 똑같이 입력해야 합니다.",
+            "backup_password_label" to "백업 비밀번호",
+            "backup_export_ready" to "백업 문자열이 생성되었습니다. 아래의 복사 또는 공유 버튼으로 보관하세요.",
+            "backup_cipher_label" to "암호화된 백업 문자열",
+            "backup_msg_password_required" to "비밀번호를 입력해 주세요.",
+            "backup_create_btn" to "백업 생성",
+            "backup_msg_copied" to "백업 문자열이 클립보드에 복사되었습니다.",
+            "backup_share_btn" to "외부 공유",
+            "backup_import_title" to "로컬 백업 데이터 복원",
+            "backup_import_desc" to "복사해 둔 백업 문자열을 아래에 붙여 넣고, 백업을 만들 때 정한 비밀번호를 입력하면 복원합니다.",
+            "backup_import_payload_label" to "백업 문자열 붙여넣기",
+            "backup_import_password_label" to "백업 비밀번호",
+            "backup_import_wipe_study" to "기존 연구 데이터 덮어쓰기",
+            "backup_import_wipe_study_on" to "복원 전에 모든 연구 세션·관찰·마킹·해석·명제·개요·적용·태그를 비웁니다. 기존 연구 데이터가 사라집니다.",
+            "backup_import_wipe_study_off" to "기본값: 백업의 연구 항목을 기존 데이터와 병합(같은 ID는 덮어씀, 다른 ID는 보존)합니다.",
+            "backup_msg_import_fields_required" to "백업 문자열과 비밀번호를 모두 입력하세요.",
+            "backup_import_btn" to "복원",
+            "wipe_confirm_title" to "전체 삭제 확인",
+            "wipe_confirm_desc" to "모든 구절 메모, 하이라이트, 읽기 기록(통계·연속 일수)을 이 기기에서 지우고 목표를 기본값으로 되돌립니다. 성경 연구 탭의 연구 자료는 남습니다. 되돌릴 수 없습니다. 계속하시겠습니까?",
+            "wipe_confirm_btn" to "모두 삭제",
+            "purge_bible_confirm_title" to "성경 자료 삭제 확인",
+            "purge_bible_confirm_desc" to "기기에 설치된 성경 본문을 지웁니다. 본문에 칠한 하이라이트가 함께 사라지고, 성경 연구에서 절에 붙인 마킹은 본문을 다시 가져와도 원래 절에 연결되지 않습니다. 메모와 읽기 기록은 남습니다. 본문은 설정에서 다시 가져올 수 있습니다.",
+            "vm_prepare_library" to "오프라인 성경 라이브러리 준비 중...",
+            "vm_loading_bundled" to "내장 성경 데이터 로딩 중...",
+            "vm_importing_verses" to "구절 가져오는 중 (%s)",
+            "vm_setup_complete" to "초기화 완료. 오프라인 성경이 준비되었습니다.",
+            "vm_bible_cleared" to "성경 본문을 지웠습니다. 설정에서 다시 가져올 수 있습니다.",
+            "vm_note_saved" to "메모가 저장되었습니다.",
+            "vm_note_deleted" to "메모가 삭제되었습니다.",
+            "vm_goal_updated" to "독서 목표가 %d장으로 설정되었습니다.",
+            "vm_all_data_wiped" to "메모, 하이라이트, 읽기 기록을 모두 삭제했습니다.",
+            "vm_wipe_failed" to "삭제하지 못했습니다: %s",
+            "vm_backup_created" to "암호화 백업이 생성되었습니다.",
+            "vm_backup_failed" to "암호화 백업에 실패했습니다: %s",
+            "vm_restore_done_wiped" to "백업으로 연구 데이터를 모두 덮어썼습니다.",
+            "vm_restore_done" to "백업 데이터를 복원했습니다.",
+            "vm_restore_failed" to "복원 실패: 비밀번호가 틀렸거나 데이터가 손상되었습니다."
         )
         
-        val resolvedLang = when (language) {
-            "KO" -> "KO"
-            "EN" -> "EN"
-            else -> {
-                val locale = java.util.Locale.getDefault().language
-                if (locale.lowercase() == "en" || locale.lowercase().startsWith("en")) "EN" else "KO"
-            }
+    /** 실제로 쓸 언어 코드("KO"/"EN"). "SYSTEM" 이면 기기 로캘을 따른다. */
+    fun resolveLanguage(language: String): String = when (language) {
+        "KO" -> "KO"
+        "EN" -> "EN"
+        else -> {
+            val locale = java.util.Locale.getDefault().language.lowercase()
+            if (locale.startsWith("en")) "EN" else "KO"
         }
-        
-        return if (resolvedLang == "EN") {
+    }
+
+    fun isEnglish(language: String): Boolean = resolveLanguage(language) == "EN"
+
+    fun getTranslation(key: String, language: String): String {
+        return if (resolveLanguage(language) == "EN") {
             en[key] ?: ko[key] ?: key
         } else {
             ko[key] ?: en[key] ?: key
         }
     }
+
+    /** `%s`·`%d` 자리표시자가 있는 문구에 값을 채운다. */
+    fun format(key: String, language: String, vararg args: Any?): String =
+        String.format(java.util.Locale.ROOT, getTranslation(key, language), *args)
+
+    /** 테스트용: 언어별 키 집합. */
+    internal fun keysFor(language: String): Set<String> = if (language == "EN") en.keys else ko.keys
 }

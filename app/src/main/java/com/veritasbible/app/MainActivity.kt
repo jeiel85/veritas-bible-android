@@ -24,6 +24,8 @@ import com.veritasbible.app.study.ui.StudyDetailScreen
 import com.veritasbible.app.study.ui.StudyListScreen
 import com.veritasbible.app.study.ui.StudyViewModel
 import com.veritasbible.app.ui.BibleViewModel
+import com.veritasbible.app.ui.LocalAppLanguage
+import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.screens.*
 import com.veritasbible.app.ui.theme.MyApplicationTheme
 
@@ -55,12 +57,15 @@ class MainActivity : ComponentActivity() {
                 "DARK" -> true
                 else -> androidx.compose.foundation.isSystemInDarkTheme()
             }
+            val appLanguage by viewModel.appLanguage.collectAsState()
             MyApplicationTheme(darkTheme = useDarkTheme, dynamicColor = false) {
-                val isOnboardingCompleted by viewModel.isOnboardingCompleted.collectAsState()
-                if (!isOnboardingCompleted) {
-                    OnboardingScreen(viewModel = viewModel)
-                } else {
-                    WordStudyAppMain(viewModel = viewModel)
+                CompositionLocalProvider(LocalAppLanguage provides appLanguage) {
+                    val isOnboardingCompleted by viewModel.isOnboardingCompleted.collectAsState()
+                    if (!isOnboardingCompleted) {
+                        OnboardingScreen(viewModel = viewModel)
+                    } else {
+                        WordStudyAppMain(viewModel = viewModel)
+                    }
                 }
             }
         }
@@ -69,7 +74,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun WordStudyAppMain(viewModel: BibleViewModel) {
-    var currentTab by remember { mutableStateOf(MainTab.READER) }
+    // 화면 회전·프로세스 복원 뒤에도 보던 탭을 유지한다.
+    var currentTab by rememberSaveable { mutableStateOf(MainTab.READER) }
     val studyViewModel: StudyViewModel = viewModel(factory = StudyViewModel.Factory)
     val isPrepopulating by viewModel.isPrepopulating.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
@@ -141,7 +147,7 @@ fun WordStudyAppMain(viewModel: BibleViewModel) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = if (appLanguage == "EN") "Initializing Veritas Bible..." else "Veritas Bible 초기화 중...",
+                        text = tr("app_initializing"),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

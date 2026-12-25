@@ -215,7 +215,7 @@ private fun AnchorRow(
     onClick: () -> Unit,
     tag: String
 ) {
-    val bookName = if (appLanguage == "EN") ref.bookEn else ref.book
+    val bookName = if (LanguageManager.isEnglish(appLanguage)) ref.bookEn else ref.book
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
@@ -318,7 +318,7 @@ private fun VersePickerSheet(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.weight(1f))
-                    val bookName = if (appLanguage == "EN") bookEntry.en else bookEntry.ko
+                    val bookName = if (LanguageManager.isEnglish(appLanguage)) bookEntry.en else bookEntry.ko
                     Text(
                         text = "$bookName ${chapter}:${verse}",
                         style = MaterialTheme.typography.labelMedium,
@@ -444,7 +444,7 @@ private fun BookPicker(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (appLanguage == "EN") entry.en else entry.ko,
+                    text = if (LanguageManager.isEnglish(appLanguage)) entry.en else entry.ko,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                     color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -541,7 +541,7 @@ private fun VerseNumberPicker(
 }
 
 private fun buildDefaultTitle(book: String, chapter: Int, appLanguage: String): String =
-    if (appLanguage == "EN") "$book $chapter study" else "$book ${chapter}장 연구"
+    if (LanguageManager.isEnglish(appLanguage)) "$book $chapter study" else "$book ${chapter}장 연구"
 
 private fun compareKeys(a: Triple<Int, Int, Int>, b: Triple<Int, Int, Int>): Int {
     val firstCmp = a.first.compareTo(b.first)

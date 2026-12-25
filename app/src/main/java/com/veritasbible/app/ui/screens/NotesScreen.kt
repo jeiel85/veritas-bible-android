@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.sp
 import com.veritasbible.app.data.CryptoUtils
 import com.veritasbible.app.data.Note
 import com.veritasbible.app.ui.BibleViewModel
+import com.veritasbible.app.ui.LocalAppLanguage
+import com.veritasbible.app.ui.tr
+import com.veritasbible.app.ui.trf
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -35,6 +38,10 @@ fun NotesScreen(
 ) {
     val notes by viewModel.allNotes.collectAsState()
     var memoSearchQuery by remember { mutableStateOf("") }
+    // 삭제는 되돌릴 수 없으므로 확인을 받는다.
+    var noteToDelete by remember { mutableStateOf<Note?>(null) }
+    val koToEn by viewModel.bookKoToEn.collectAsState()
+    val appLanguage = LocalAppLanguage.current
 
     // Decrypt and preprocess notes
     val decryptedNotes = remember(notes, memoSearchQuery) {
@@ -60,7 +67,7 @@ fun NotesScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Text(
-                    text = "내 성경 연구 노트",
+                    text = tr("notes_title"),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -71,7 +78,7 @@ fun NotesScreen(
                 OutlinedTextField(
                     value = memoSearchQuery,
                     onValueChange = { memoSearchQuery = it },
-                    placeholder = { Text("저장된 일지 및 묵상 내용 검색...") },
+                    placeholder = { Text(tr("notes_search_placeholder")) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Filled.Search,
@@ -127,14 +134,14 @@ fun NotesScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = if (memoSearchQuery.isNotEmpty()) "일치하는 메모 없음" else "작성된 묵상 노트가 없습니다",
+                        text = tr(if (memoSearchQuery.isNotEmpty()) "notes_empty_filtered_title" else "notes_empty_title"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (memoSearchQuery.isNotEmpty()) "다른 검색어 조합을 시도해 보세요." else "성경 리더 화면에서 구절을 선택한 뒤 '메모 작성'을 눌러 나만의 기도를 작성해 보세요.",
+                        text = tr(if (memoSearchQuery.isNotEmpty()) "notes_empty_filtered_desc" else "notes_empty_desc"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -149,7 +156,7 @@ fun NotesScreen(
                 ) {
                     item {
                         Text(
-                            text = "총 ${decryptedNotes.size}개의 노트 보관 중",
+                            text = trf("notes_count", decryptedNotes.size),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
@@ -160,29 +167,56 @@ fun NotesScreen(
                     items(decryptedNotes, key = { it.id }) { note ->
                         NoteItemCard(
                             note = note,
+                            bookLabel = getBookTranslation(note.book, appLanguage, koToEn),
                             onGoToScripture = {
-                                viewModel.selectBook(note.book, note.chapter)
+                                viewModel.openVerse(note.book, note.chapter, note.verse)
                                 onNavigateToReader()
                             },
-                            onDelete = {
-                                viewModel.deleteNote(note.id)
-                            }
+                            onDelete = { noteToDelete = note }
                         )
                     }
                 }
             }
         }
     }
+
+    noteToDelete?.let { target ->
+        val reference = "${getBookTranslation(target.book, appLanguage, koToEn)} ${target.chapter}:${target.verse}"
+        AlertDialog(
+            onDismissRequest = { noteToDelete = null },
+            title = { Text(tr("notes_delete_confirm_title"), fontWeight = FontWeight.Bold) },
+            text = { Text(trf("notes_delete_confirm_desc", reference)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteNote(target.id)
+                        noteToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_delete_note_button")
+                ) {
+                    Text(tr("common_delete"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { noteToDelete = null }) {
+                    Text(tr("common_cancel"))
+                }
+            }
+        )
+    }
 }
 
 @Composable
 fun NoteItemCard(
     note: Note,
+    bookLabel: String,
     onGoToScripture: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val dateStr = remember(note.createdAt) {
-        val sdf = SimpleDateFormat("yyyy년 MM월 dd일 HH:mm", Locale.getDefault())
+    val datePattern = tr("notes_date_pattern")
+    val dateStr = remember(note.createdAt, datePattern) {
+        val sdf = SimpleDateFormat(datePattern, Locale.getDefault())
         sdf.format(Date(note.createdAt))
     }
 
@@ -211,14 +245,14 @@ fun NoteItemCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${note.book} ${note.chapter}:${note.verse}",
+                            text = "$bookLabel ${note.chapter}:${note.verse}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.secondary
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "본문 이동 ↗",
+                            text = tr("notes_go_to_verse"),
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f)
                         )
@@ -261,7 +295,7 @@ fun NoteItemCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "암호화 완료됨 • $dateStr",
+                    text = dateStr,
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     fontWeight = FontWeight.Medium
