@@ -4,7 +4,7 @@ Veritas Bible is an offline Korean & English Bible study app that works without 
 • Full 66-book scripture in Korean (1910 revision, public domain) and English (World English Bible, public domain)
 • Fast keyword search across both languages
 • Per-verse highlights with color categories
-• Private study notes per verse — AES-encrypted and stored only on your device
+• Private study notes per verse — stored only on your device (encrypted with an app-built-in key)
 • Daily verse/chapter reading tracker with charts
 • User-defined reading goal with progress meter
 • Password-protected encrypted backup / restore (text payload)
