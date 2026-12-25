@@ -1,0 +1,24 @@
+<ko-KR>
+v1.8.5 읽기 통계·삭제·설정 유지 수정
+
+변경
+• 읽지 않고 장만 넘겨도 통계와 목표가 올라가던 문제를 고쳤습니다
+• 검색 결과·메모에서 본문으로 가면 해당 절까지 이동합니다
+• "모두 삭제"가 메모·하이라이트·읽기 기록을 모두 지우고 목표를 초기화합니다
+• 메모 삭제와 성경 자료 삭제 전에 확인을 받습니다
+• 글꼴 크기·테마·번역 모드와 읽던 위치를 다시 켜도 유지합니다
+• 영어 모드에서 한국어로 남던 화면을 영어로 표시합니다
+• 암호화 안내 문구를 실제 동작에 맞게 고쳤습니다
+</ko-KR>
+<en-US>
+v1.8.5 Reading stats, delete-all, saved settings
+
+Changes
+• Stats and goals no longer rise when you only flip through chapters
+• Search results and notes open at the exact verse
+• "Delete all" removes notes, highlights and reading records, and resets the goal
+• Deleting a note or the Bible data asks for confirmation
+• Font size, theme, translation mode and last position survive a restart
+• English mode no longer shows Korean screens
+• Encryption wording matches what the app does
+</en-US>
