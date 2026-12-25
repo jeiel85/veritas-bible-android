@@ -100,7 +100,7 @@ class BibleRepository(
     val currentGoal: Flow<ReadingGoal?> = userDao.getGoalFlow().flowOn(Dispatchers.IO)
 
     suspend fun addReadingLog(versesCount: Int, chaptersCount: Int, durationSec: Long) = withContext(Dispatchers.IO) {
-        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
+        val today = todayString()
         val existingLogs = userDao.getAllLogs()
         val existingToday = existingLogs.find { it.dateString == today }
 
@@ -151,6 +151,26 @@ class BibleRepository(
         val existing = userDao.getGoal()
         if (existing != null) {
             userDao.updateGoal(existing.copy(completedChapters = 0, lastActiveDateString = ""))
+        }
+    }
+
+    /**
+     * 설정의 "모두 삭제": 메모, 하이라이트, 독서 기록을 지우고 목표를 기본값으로 되돌린다.
+     * 한 트랜잭션이라 중간에 실패하면 아무것도 지워지지 않는다.
+     * 성경 연구(연구 탭) 데이터는 대상이 아니다.
+     */
+    suspend fun wipeAllUserData() = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            noteDao.deleteAllNotes()
+            bibleDao.clearAllHighlights()
+            userDao.deleteAllLogs()
+            userDao.insertGoal(
+                ReadingGoal(
+                    targetChapters = DEFAULT_GOAL_CHAPTERS,
+                    completedChapters = 0,
+                    lastActiveDateString = ""
+                )
+            )
         }
     }
 
@@ -331,5 +351,14 @@ class BibleRepository(
             e.printStackTrace()
             false
         }
+    }
+
+    companion object {
+        /** 목표가 없을 때와 "모두 삭제" 뒤에 쓰는 기본 목표 장 수. */
+        const val DEFAULT_GOAL_CHAPTERS = 50
+
+        /** 독서 기록의 날짜 키(yyyy-MM-dd, 기기 시간대 기준). */
+        fun todayString(): String =
+            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
     }
 }

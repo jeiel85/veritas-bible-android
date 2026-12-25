@@ -1,5 +1,21 @@
 # Veritas Bible 진행 기록
 
+## 2026-12-26 - 완성도 점검 결함 수정 및 v1.8.5 릴리즈 준비 (#67)
+
+- GitHub Issue #67 `완성도 점검 결함 수정 (v1.8.5)` 생성.
+- 읽기 통계: 리더를 떠나거나 장을 바꾸기만 해도 그 장의 절 전체와 1장이 기록되던 것을 `ReadingSessionPolicy`(절당 3초, 5초 미만 제외, 같은 날 같은 장은 절 수까지만 한 번)로 바꿈. 타이머는 `repeatOnLifecycle(RESUMED)`로 화면에 보일 때만 가고, 기록은 장을 떠나기 직전·`ON_PAUSE`·탭 이탈 때 남김.
+- 본문 이동: `openVerse(book, chapter, verse)` + `pendingScrollVerse`로 검색 결과·메모에서 해당 절까지 스크롤. 백업 복원 뒤 1장으로 돌아가던 것도 보던 위치 유지로 수정.
+- 모두 삭제: `BibleRepository.wipeAllUserData()` 한 트랜잭션으로 메모·하이라이트·읽기 기록 삭제 + 목표 기본값. 연구 탭 자료는 대상 아님(확인 창에 명시).
+- 확인 창: 메모 삭제, 성경 자료 삭제(Purge)에 추가. Purge 는 하이라이트 소실·연구 마킹 분리를 안내.
+- 설정 유지: `ReaderPreferences`(글꼴 크기·본문 테마·번역 모드·마지막 책/장)를 SharedPreferences 에 저장. 탭·온보딩 단계는 `rememberSaveable`.
+- 설정 화면 버전 표시를 `BuildConfig.VERSION_NAME`으로 변경(기존 `v1.0.0` 고정).
+- 영어 모드: 검색·메모·통계·설정·온보딩·리더 안내 문구와 ViewModel 알림 메시지를 `LanguageManager` 키로 옮김(`LocalAppLanguage` + `tr`/`trf`). `LanguageManager` 맵은 호출마다 다시 만들지 않도록 상수로 올림. 연구 화면의 책 이름 분기도 "시스템" 언어를 `LanguageManager.isEnglish`로 따르게 함.
+- 암호화 문구: 설정·온보딩·스토어 설명(`play_store/listing`)·`docs/privacy.html`을 실제 동작(메모는 앱 내장 키로 AES 암호화, 하이라이트·통계·연구 자료는 비암호화, 백업은 비밀번호 기반 AES)에 맞춤. 암호화 방식·백업 형식은 바꾸지 않음.
+- 테스트 추가: `ReadingSessionPolicyTest`, `VerseItemIndexTest`, `LanguageManagerTest`(JVM), `ReaderPreferencesTest`·`BibleRepositoryTest.wipeAllUserData_*`(Robolectric).
+- `app/build.gradle.kts` 버전을 `versionName 1.8.5`, `versionCode 10`으로 갱신. `docs/releases/v1.8.5.md`, `play_store/release_notes/v1.8.5.txt` 작성. `.\scripts\validate_release_version.ps1 v1.8.5` 검증 성공(`ko-KR 273/500`, `en-US 483/500`).
+- 로컬 Gradle 빌드는 하지 않고 PR의 `Android CI`로 검증. 태그·GitHub Release·Play 업로드·Play Console 스토어 설명 반영은 하지 않음(머지 후 별도 진행).
+- 남긴 것: 암호화 방식 자체(고정 IV·salt, PBKDF2 128회, 내장 키), `bible.json`의 한국어 빈 절 114개(실제 누락 73 + 절 번호 밀림 38 + 판본 차이 3), 연구 화면 메시지·Markdown 보고서의 한국어 고정 문구, 큰 백업의 파일 내보내기.
+
 ## 2026-12-25 - 런처 아이콘 교체 및 v1.8.4 릴리즈 준비 (#64)
 
 - GitHub Issue #64 `런처 아이콘 교체 및 v1.8.4 릴리즈 준비` 생성.

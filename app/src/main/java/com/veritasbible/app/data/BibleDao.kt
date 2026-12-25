@@ -24,6 +24,10 @@ interface BibleDao {
     @Query("SELECT * FROM bible_verses WHERE highlightColor IS NOT NULL")
     suspend fun getHighlightedVerses(): List<BibleVerse>
 
+    /** 모든 하이라이트를 한 번에 지운다("모두 삭제"용). */
+    @Query("UPDATE bible_verses SET highlightColor = NULL WHERE highlightColor IS NOT NULL")
+    suspend fun clearAllHighlights()
+
     /**
      * [escapedQuery] 는 [escapeLikePattern] 으로 `%`·`_`·`\` 를 이스케이프한 값이어야 한다.
      * 그래야 사용자가 입력한 `%`, `_` 가 와일드카드가 아니라 글자 그대로 검색된다.

@@ -247,7 +247,7 @@ private fun SessionCard(
 }
 
 internal fun formatRange(session: StudySession, appLanguage: String = "KO"): String {
-    val book = if (appLanguage == "EN") session.bookEn else session.book
+    val book = if (LanguageManager.isEnglish(appLanguage)) session.bookEn else session.book
     val start = "$book ${session.startChapter}:${session.startVerse}"
     val end = if (session.startChapter == session.endChapter && session.startVerse == session.endVerse) {
         ""

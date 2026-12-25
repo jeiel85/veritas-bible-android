@@ -31,21 +31,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.veritasbible.app.data.BibleVerse
+import com.veritasbible.app.data.ReaderPreferences
 import com.veritasbible.app.ui.BibleViewModel
+import com.veritasbible.app.ui.tr
+import com.veritasbible.app.ui.verseItemIndex
+import com.veritasbible.app.util.LanguageManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.text.style.TextAlign
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-enum class ReadTheme(val displayName: String, val bg: Color, val text: Color, val border: Color) {
-    LIGHT("라이트", Color(0xFFFFFFFF), Color(0xFF1A1A1A), Color(0xFFE2E8F0)),
-    SEPIA("세피아", Color(0xFFFBF0D9), Color(0xFF422006), Color(0xFFEADBBE)),
-    COSMIC_NIGHT("우주야간", Color(0xFF0F172A), Color(0xFFF1F5F9), Color(0xFF1E293B))
+enum class ReadTheme(val bg: Color, val text: Color, val border: Color) {
+    LIGHT(Color(0xFFFFFFFF), Color(0xFF1A1A1A), Color(0xFFE2E8F0)),
+    SEPIA(Color(0xFFFBF0D9), Color(0xFF422006), Color(0xFFEADBBE)),
+    COSMIC_NIGHT(Color(0xFF0F172A), Color(0xFFF1F5F9), Color(0xFF1E293B));
+
+    companion object {
+        /** 저장된 이름을 enum 으로. 모르는 값이면 기본 테마. */
+        fun fromName(name: String): ReadTheme = entries.firstOrNull { it.name == name } ?: COSMIC_NIGHT
+    }
 }
 
-enum class TranslationMode(val displayName: String) {
-    KOREAN("한글"),
-    ENGLISH("ENG"),
-    COMBINED("대역")
+enum class TranslationMode {
+    KOREAN,
+    ENGLISH,
+    COMBINED;
+
+    companion object {
+        /** 저장된 이름을 enum 으로. 모르는 값이면 대역. */
+        fun fromName(name: String): TranslationMode = entries.firstOrNull { it.name == name } ?: COMBINED
+    }
 }
 
 /**
@@ -83,10 +101,14 @@ fun BibleReaderScreen(
     val currentSessionSec by viewModel.currentSessionSeconds.collectAsState()
     val isBibleDownloaded by viewModel.isBibleDownloaded.collectAsState()
 
-    // Reader UI styling settings states
-    var fontSize by remember { mutableStateOf(18) }
-    var readTheme by remember { mutableStateOf(ReadTheme.COSMIC_NIGHT) }
-    var translationMode by remember { mutableStateOf(TranslationMode.COMBINED) }
+    // Reader UI styling settings. ViewModel 이 prefs 에 저장해 앱을 다시 켜도 유지된다.
+    val fontSize by viewModel.readerFontSize.collectAsState()
+    val readThemeName by viewModel.readerTheme.collectAsState()
+    val translationModeName by viewModel.translationMode.collectAsState()
+    val readTheme = ReadTheme.fromName(readThemeName)
+    val translationMode = TranslationMode.fromName(translationModeName)
+    val isEn = LanguageManager.isEnglish(appLanguage)
+    val pendingScrollVerse by viewModel.pendingScrollVerse.collectAsState()
 
     // Dropdown visibility states
     var showBookDropdown by remember { mutableStateOf(false) }
@@ -127,24 +149,36 @@ fun BibleReaderScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
 
-    // Secondary Timer Coroutine
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            viewModel.incrementSessionTime()
+    // 읽기 타이머: 리더가 실제로 화면에 보이는 동안(RESUMED)에만 센다.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(1000)
+                viewModel.incrementSessionTime()
+            }
         }
     }
 
-    // Capture reading statistics when user exits/changes this section
-    DisposableEffect(Unit) {
+    // 앱이 뒤로 가거나 리더 탭을 떠날 때 지금 장의 읽기 기록을 남긴다.
+    // 장을 바꿀 때의 기록은 ViewModel 이 위치를 바꾸기 직전에 남긴다.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) viewModel.commitReadingSession()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
-            viewModel.commitReadingSession(currentVerses.size)
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.commitReadingSession()
         }
     }
 
-    // Auto trigger commit on chapter change
-    LaunchedEffect(currentBook, currentChapter) {
-        viewModel.commitReadingSession(currentVerses.size)
+    // 검색 결과·메모에서 넘어온 절까지 스크롤한다. 그 장의 본문이 뜬 뒤에 한 번만.
+    LaunchedEffect(pendingScrollVerse, currentVerses) {
+        val target = pendingScrollVerse ?: return@LaunchedEffect
+        val index = verseItemIndex(currentVerses, target) ?: return@LaunchedEffect
+        listState.scrollToItem(index)
+        viewModel.consumePendingScroll()
     }
 
     Scaffold(
@@ -187,7 +221,7 @@ fun BibleReaderScreen(
                     ) {
                         // Font decrease
                         IconButton(
-                            onClick = { if (fontSize > 12) fontSize -= 2 },
+                            onClick = { viewModel.changeReaderFontSize(-ReaderPreferences.FONT_SIZE_STEP) },
                             modifier = Modifier.size(32.dp)
                         ) {
                             Text("A-", color = readTheme.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -195,7 +229,7 @@ fun BibleReaderScreen(
 
                         // Font increase
                         IconButton(
-                            onClick = { if (fontSize < 32) fontSize += 2 },
+                            onClick = { viewModel.changeReaderFontSize(ReaderPreferences.FONT_SIZE_STEP) },
                             modifier = Modifier.size(32.dp)
                         ) {
                             Text("A+", color = readTheme.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -204,11 +238,13 @@ fun BibleReaderScreen(
                         // Theme Toggle cycle
                         IconButton(
                             onClick = {
-                                readTheme = when (readTheme) {
-                                    ReadTheme.LIGHT -> ReadTheme.SEPIA
-                                    ReadTheme.SEPIA -> ReadTheme.COSMIC_NIGHT
-                                    ReadTheme.COSMIC_NIGHT -> ReadTheme.LIGHT
-                                }
+                                viewModel.setReaderTheme(
+                                    when (readTheme) {
+                                        ReadTheme.LIGHT -> ReadTheme.SEPIA
+                                        ReadTheme.SEPIA -> ReadTheme.COSMIC_NIGHT
+                                        ReadTheme.COSMIC_NIGHT -> ReadTheme.LIGHT
+                                    }.name
+                                )
                             },
                             modifier = Modifier.size(32.dp)
                         ) {
@@ -222,11 +258,13 @@ fun BibleReaderScreen(
                         // Translation Toggle
                         IconButton(
                             onClick = {
-                                translationMode = when (translationMode) {
-                                    TranslationMode.KOREAN -> TranslationMode.ENGLISH
-                                    TranslationMode.ENGLISH -> TranslationMode.COMBINED
-                                    TranslationMode.COMBINED -> TranslationMode.KOREAN
-                                }
+                                viewModel.setTranslationMode(
+                                    when (translationMode) {
+                                        TranslationMode.KOREAN -> TranslationMode.ENGLISH
+                                        TranslationMode.ENGLISH -> TranslationMode.COMBINED
+                                        TranslationMode.COMBINED -> TranslationMode.KOREAN
+                                    }.name
+                                )
                             },
                             modifier = Modifier.size(32.dp)
                         ) {
@@ -315,7 +353,7 @@ fun BibleReaderScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (appLanguage == "EN") "Ch $currentChapter" else "${currentChapter}장",
+                                    text = if (isEn) "Ch $currentChapter" else "${currentChapter}장",
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = readTheme.text
@@ -339,7 +377,7 @@ fun BibleReaderScreen(
                         ) {
                             availableChapters.forEach { chap ->
                                 DropdownMenuItem(
-                                    text = { Text(if (appLanguage == "EN") "Ch $chap" else "${chap}장", color = readTheme.text, fontWeight = FontWeight.SemiBold) },
+                                    text = { Text(if (isEn) "Ch $chap" else "${chap}장", color = readTheme.text, fontWeight = FontWeight.SemiBold) },
                                     onClick = {
                                         viewModel.selectChapter(chap)
                                         showChapterDropdown = false
@@ -404,7 +442,7 @@ fun BibleReaderScreen(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = if (isBibleDownloaded) "로컬 묵상 데이터 읽는 중..." else "성경 데이터가 실장되지 않았습니다",
+                            text = tr(if (isBibleDownloaded) "reader_loading_title" else "reader_no_data_title"),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = readTheme.text,
@@ -412,7 +450,7 @@ fun BibleReaderScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (isBibleDownloaded) "데이터베이스 인덱스를 로드해 들이고 있습니다." else "개인 오프라인 기초 성경 패킷을 기기로 다운로드하여 구축해 주십시오.",
+                            text = tr(if (isBibleDownloaded) "reader_loading_desc" else "reader_no_data_desc"),
                             fontSize = 12.sp,
                             color = readTheme.text.copy(alpha = 0.6f),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -444,7 +482,7 @@ fun BibleReaderScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.testTag("reader_inline_download_button")
                                 ) {
-                                    Text("성경 기초 자료 다운로드")
+                                    Text(tr("reader_load_data_btn"))
                                 }
                             }
                         } else {
@@ -626,10 +664,10 @@ fun BibleReaderScreen(
                         if (selectedVerses.all { it.highlightColor == first }) first else null
                     }
                     val rangeLabel = if (isRangeSelection) {
-                        val bookText = if (appLanguage == "EN") verse.bookEn else verse.book
-                        "$bookText ${verse.chapter}:${verse.verse}-${tailVerse.verse} (${selectedVerses.size}${if (appLanguage == "EN") " verses" else "개 절"})"
+                        val bookText = if (isEn) verse.bookEn else verse.book
+                        "$bookText ${verse.chapter}:${verse.verse}-${tailVerse.verse} (${selectedVerses.size}${if (isEn) " verses" else "개 절"})"
                     } else {
-                        "${if (appLanguage == "EN") verse.bookEn else verse.book} ${verse.chapter}:${verse.verse}"
+                        "${if (isEn) verse.bookEn else verse.book} ${verse.chapter}:${verse.verse}"
                     }
                     Card(
                         modifier = Modifier
@@ -672,7 +710,7 @@ fun BibleReaderScreen(
                             if (!isRangeSelection) {
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = if (appLanguage == "EN") "Tap another verse to make a range." else "다른 절을 탭하면 범위가 잡힙니다.",
+                                    text = if (isEn) "Tap another verse to make a range." else "다른 절을 탭하면 범위가 잡힙니다.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                 )
@@ -761,7 +799,7 @@ fun BibleReaderScreen(
                                 Icon(Icons.Outlined.AutoStories, contentDescription = "Start Inductive Study")
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (appLanguage == "EN") "Start inductive study from this passage" else "이 본문으로 귀납적 연구 시작",
+                                    text = if (isEn) "Start inductive study from this passage" else "이 본문으로 귀납적 연구 시작",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -770,6 +808,9 @@ fun BibleReaderScreen(
                             Spacer(modifier = Modifier.height(10.dp))
 
                             // Functional action buttons: Memo, Share, Copy
+                            val shareChooserTitle = tr("reader_share_chooser")
+                            val copiedSingleMessage = tr("reader_copied_single")
+                            val copiedRangeMessage = tr("reader_copied_range")
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -789,7 +830,7 @@ fun BibleReaderScreen(
                                     Icon(Icons.Outlined.EditNote, contentDescription = "Memo")
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = if (appLanguage == "EN") "Note" else "메모 작성",
+                                        text = if (isEn) "Note" else "메모 작성",
                                         fontSize = 13.sp
                                     )
                                 }
@@ -797,10 +838,11 @@ fun BibleReaderScreen(
                                 // Native share verse(s)
                                 OutlinedButton(
                                     onClick = {
+                                        val bookName = if (isEn) verse.bookEn else verse.book
                                         val header = if (isRangeSelection) {
-                                            "[${verse.book} ${verse.chapter}:${verse.verse}-${tailVerse.verse}]"
+                                            "[$bookName ${verse.chapter}:${verse.verse}-${tailVerse.verse}]"
                                         } else {
-                                            "[${verse.book} ${verse.chapter}:${verse.verse}]"
+                                            "[$bookName ${verse.chapter}:${verse.verse}]"
                                         }
                                         val koBody = selectedVerses.joinToString("\n") { "${it.verse} ${it.text}" }
                                         val enBody = selectedVerses.joinToString(" ") { it.textEn }
@@ -810,7 +852,7 @@ fun BibleReaderScreen(
                                             putExtra(Intent.EXTRA_TEXT, shareText)
                                             type = "text/plain"
                                         }
-                                        val shareIntent = Intent.createChooser(sendIntent, "성경 구절 공유")
+                                        val shareIntent = Intent.createChooser(sendIntent, shareChooserTitle)
                                         context.startActivity(shareIntent)
                                         selectionAnchor = null
                                         selectionTarget = null
@@ -820,22 +862,23 @@ fun BibleReaderScreen(
                                 ) {
                                     Icon(Icons.Filled.Share, contentDescription = "Share")
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("구절 공유", fontSize = 13.sp)
+                                    Text(tr("reader_share_btn"), fontSize = 13.sp)
                                 }
 
                                 // Fast Clip board copy
                                 OutlinedButton(
                                     onClick = {
+                                        val bookName = if (isEn) verse.bookEn else verse.book
                                         val header = if (isRangeSelection) {
-                                            "[${verse.book} ${verse.chapter}:${verse.verse}-${tailVerse.verse}]"
+                                            "[$bookName ${verse.chapter}:${verse.verse}-${tailVerse.verse}]"
                                         } else {
-                                            "[${verse.book} ${verse.chapter}:${verse.verse}]"
+                                            "[$bookName ${verse.chapter}:${verse.verse}]"
                                         }
                                         val body = selectedVerses.joinToString(" ") { it.text }
                                         clipboardManager.setText(AnnotatedString("$header $body"))
                                         viewModel.setOperationsMessage(
-                                            if (isRangeSelection) "${selectedVerses.size}개 절을 클립보드에 복사했습니다."
-                                            else "클립보드에 성경 구절이 복사되었습니다."
+                                            if (isRangeSelection) String.format(java.util.Locale.ROOT, copiedRangeMessage, selectedVerses.size)
+                                            else copiedSingleMessage
                                         )
                                         selectionAnchor = null
                                         selectionTarget = null
@@ -845,7 +888,7 @@ fun BibleReaderScreen(
                                 ) {
                                     Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy")
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("복사", fontSize = 13.sp)
+                                    Text(tr("reader_copy_btn"), fontSize = 13.sp)
                                 }
                             }
                         }
@@ -862,7 +905,7 @@ fun BibleReaderScreen(
             onDismissRequest = { showNoteDialog = false },
             title = {
                 Text(
-                    text = "${if (appLanguage == "EN") memoVerse?.bookEn else memoVerse?.book} ${memoVerse?.chapter}:${memoVerse?.verse} " + (if (appLanguage == "EN") "note" else "메모"),
+                    text = "${if (isEn) memoVerse?.bookEn else memoVerse?.book} ${memoVerse?.chapter}:${memoVerse?.verse} " + (if (isEn) "note" else "메모"),
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -870,7 +913,7 @@ fun BibleReaderScreen(
                 OutlinedTextField(
                     value = noteInputText,
                     onValueChange = { noteInputText = it },
-                    placeholder = { Text(if (appLanguage == "EN") "Write your notes, meditation, or commentary on this verse..." else "이 절에 대한 신앙 고백, 묵상 내용 혹은 해설을 입력해 보세요...") },
+                    placeholder = { Text(if (isEn) "Write your notes, meditation, or commentary on this verse..." else "이 절에 대한 신앙 고백, 묵상 내용 혹은 해설을 입력해 보세요...") },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(150.dp)
@@ -900,12 +943,12 @@ fun BibleReaderScreen(
                     },
                     modifier = Modifier.testTag("confirm_save_memo")
                 ) {
-                    Text(if (appLanguage == "EN") "Save & Encrypt" else "저장 및 암호화")
+                    Text(tr("common_save"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showNoteDialog = false }) {
-                    Text(if (appLanguage == "EN") "Cancel" else "취소")
+                    Text(if (isEn) "Cancel" else "취소")
                 }
             }
         )
@@ -925,6 +968,6 @@ fun ReadTheme.toHighlightAlpha(): Float = when (this) {
  */
 fun getBookTranslation(book: String, appLanguage: String, koToEn: Map<String, String> = emptyMap()): String {
     if (book.isEmpty()) return ""
-    if (appLanguage != "EN") return book
+    if (!LanguageManager.isEnglish(appLanguage)) return book
     return koToEn[book] ?: book
 }

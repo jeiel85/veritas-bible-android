@@ -125,4 +125,31 @@ class BibleRepositoryTest {
         BibleDataPrepopulator.prepopulateIfEmpty(context, db.bibleDao())
         assertEquals(BibleDataPrepopulator.EXPECTED_VERSE_COUNT, db.bibleDao().countVerses())
     }
+
+    @Test
+    fun wipeAllUserData_removesNotesHighlightsLogsAndResetsGoal() = runTest {
+        // "모두 삭제"가 약속하는 네 가지(메모·하이라이트·읽기 기록·목표)를 전부 채워 둔다.
+        db.bibleDao().insertVerses(
+            listOf(
+                verse(1, 1, 1, "태초에", highlight = "#FFF59D"),
+                verse(1, 1, 2, "땅이 혼돈하고"),
+            )
+        )
+        repository.saveNoteWithEncryption(1, "책1", 1, 1, "지울 메모")
+        repository.addReadingLog(versesCount = 12, chaptersCount = 1, durationSec = 90)
+        db.userDao().insertGoal(ReadingGoal(targetChapters = 200, completedChapters = 7, lastActiveDateString = "2026-12-26"))
+
+        repository.wipeAllUserData()
+
+        assertEquals(emptyList<Note>(), db.noteDao().getAllNotes())
+        assertEquals(emptyList<BibleVerse>(), db.bibleDao().getHighlightedVerses())
+        assertEquals(emptyList<ReadingLog>(), db.userDao().getAllLogs())
+        assertEquals(
+            ReadingGoal(targetChapters = BibleRepository.DEFAULT_GOAL_CHAPTERS, completedChapters = 0, lastActiveDateString = ""),
+            db.userDao().getGoal()
+        )
+        // 성경 본문 자체는 지우지 않는다.
+        assertEquals(2, db.bibleDao().countVerses())
+        assertEquals(listOf("태초에", "땅이 혼돈하고"), db.bibleDao().getVersesByBookChapter("책1", 1).map { it.text })
+    }
 }

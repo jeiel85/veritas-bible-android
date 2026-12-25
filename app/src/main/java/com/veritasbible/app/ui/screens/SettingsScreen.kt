@@ -23,7 +23,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.veritasbible.app.BuildConfig
 import com.veritasbible.app.ui.BibleViewModel
+import com.veritasbible.app.ui.tr
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,11 +48,17 @@ fun SettingsScreen(
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var showPurgeBibleDialog by remember { mutableStateOf(false) }
 
     var passwordInput by remember { mutableStateOf("") }
     var generatedBackupString by remember { mutableStateOf("") }
     var importPayloadInput by remember { mutableStateOf("") }
     var wipeStudyOnImport by remember { mutableStateOf(false) }
+
+    // 버튼 콜백(컴포저블 밖)에서 쓰는 안내 문구
+    val msgPasswordRequired = tr("backup_msg_password_required")
+    val msgBackupCopied = tr("backup_msg_copied")
+    val msgImportFieldsRequired = tr("backup_msg_import_fields_required")
 
     // Floating Snackbar trigger on message
     LaunchedEffect(operationsMessage) {
@@ -108,13 +116,13 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = if (appLanguage == "EN") "Fully Encrypted Offline Store" else "다중 암호화 오프라인 굳건이",
+                                    text = tr("settings_privacy_title"),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = if (appLanguage == "EN") "Your faith diaries, highlights, real-time study duration, and notes are completely stored offline with local cryptography." else "당신의 신앙 일기, 밑줄 정보, 실시간 묵상 시간 등 모든 활동 내역은 네트워크 전송 없이 완벽히 기기 내부에 암호화되어 보존되고 있습니다.",
+                                    text = tr("settings_privacy_desc"),
                                     fontSize = 11.sp,
                                     lineHeight = 16.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -139,7 +147,7 @@ fun SettingsScreen(
                 item {
                     OptionButtonRow(
                         title = com.veritasbible.app.util.LanguageManager.getTranslation("settings_export_btn", appLanguage),
-                        desc = if (appLanguage == "EN") "Extract and copy an AESGCM-encrypted backup payload secured by a custom passcode." else "사용자가 정한 비밀번호로 AES-GCM 하위 레벨 암호화를 시행하여 텍스트 파일을 추출해 냅니다.",
+                        desc = tr("settings_export_desc"),
                         icon = Icons.Filled.CloudUpload,
                         onClick = {
                             passwordInput = ""
@@ -154,7 +162,7 @@ fun SettingsScreen(
                 item {
                     OptionButtonRow(
                         title = com.veritasbible.app.util.LanguageManager.getTranslation("settings_import_btn", appLanguage),
-                        desc = if (appLanguage == "EN") "Restore your historical diaries, analytics and saved study configurations with your backup passcode." else "생성했었던 백업 스트링 파일과 설정했던 비밀번호를 복원 입력하여 이전 데이터를 복주합니다.",
+                        desc = tr("settings_import_desc"),
                         icon = Icons.Filled.CloudDownload,
                         onClick = {
                             passwordInput = ""
@@ -329,7 +337,7 @@ fun SettingsScreen(
                                     }
                                 } else if (isBibleDownloaded && !isDownloading) {
                                     OutlinedButton(
-                                        onClick = { viewModel.clearBibleData() },
+                                        onClick = { showPurgeBibleDialog = true },
                                         shape = RoundedCornerShape(8.dp),
                                         colors = ButtonDefaults.outlinedButtonColors(
                                             contentColor = MaterialTheme.colorScheme.error
@@ -385,7 +393,7 @@ fun SettingsScreen(
                 // Management section header
                 item {
                     Text(
-                        text = if (appLanguage == "EN") "Irreversible System Wipe Zone" else "영구 말소 관리구역",
+                        text = tr("settings_wipe_section"),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.error,
@@ -396,8 +404,8 @@ fun SettingsScreen(
                 // Option: Wipe local data
                 item {
                     OptionButtonRow(
-                        title = if (appLanguage == "EN") "Permanently Purge All Data & Notes" else "모든 통계 및 사용자 메모 영구 삭제",
-                        desc = if (appLanguage == "EN") "Irreversibly delete all verse notes, study highlights, daily session logs and personal goals. This cannot be undone." else "작성된 구절 메모, 하이라이트 밑줄, 일별 묵상 이력, 설정한 목표 모두를 영구 지업합니다. 복구 불가능합니다.",
+                        title = tr("settings_wipe_title"),
+                        desc = tr("settings_wipe_desc"),
                         icon = Icons.Filled.DeleteForever,
                         iconColor = MaterialTheme.colorScheme.error,
                         onClick = {
@@ -417,13 +425,13 @@ fun SettingsScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "Veritas Bible Study v1.0.0",
+                                text = "Veritas Bible v${BuildConfig.VERSION_NAME}",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (appLanguage == "EN") "Fully Offline · Local-only data" else "완전 오프라인 · 로컬 전용 데이터",
+                                text = tr("settings_offline_tagline"),
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                             )
@@ -472,11 +480,11 @@ fun SettingsScreen(
     if (showExportDialog) {
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text("암호화 백업 생성", fontWeight = FontWeight.Bold) },
+            title = { Text(tr("backup_export_title"), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "백업을 암호화하기 위해 사용할 비밀번호를 기입하세요. 나중에 복원 시 똑같이 입력해야 합니다.",
+                        text = tr("backup_export_desc"),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -484,7 +492,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = passwordInput,
                         onValueChange = { passwordInput = it },
-                        label = { Text("임의 비밀번호 설정") },
+                        label = { Text(tr("backup_password_label")) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("backup_password_field"),
@@ -494,7 +502,7 @@ fun SettingsScreen(
                     if (generatedBackupString.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "키 데이터가 생성되었습니다! 하단의 공유나 클립보드 복사 버튼을 눌러 소유하세요.",
+                            text = tr("backup_export_ready"),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
@@ -504,7 +512,7 @@ fun SettingsScreen(
                             value = generatedBackupString,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("암호 기압문 (AES Cipher String)") },
+                            label = { Text(tr("backup_cipher_label")) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(100.dp)
@@ -525,26 +533,26 @@ fun SettingsScreen(
                                         generatedBackupString = cipherText
                                     }
                                 } else {
-                                    viewModel.setOperationsMessage("비밀번호를 기입해 주세요.")
+                                    viewModel.setOperationsMessage(msgPasswordRequired)
                                 }
                             },
                             modifier = Modifier.testTag("generate_backup_button")
                         ) {
-                            Text("백업 파일 생성")
+                            Text(tr("backup_create_btn"))
                         }
                     } else {
                         // Action: clipboard copy
                         OutlinedButton(
                             onClick = {
                                 clipboardManager.setText(AnnotatedString(generatedBackupString))
-                                viewModel.setOperationsMessage("백업 텍스트가 클립보드에 복사되었습니다.")
+                                viewModel.setOperationsMessage(msgBackupCopied)
                                 showExportDialog = false
                             },
                             modifier = Modifier.testTag("copy_backup_button")
                         ) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("복사")
+                            Text(tr("reader_copy_btn"))
                         }
 
                         // Action: Android intent share
@@ -562,14 +570,14 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Filled.Share, contentDescription = "Share")
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("외부 공유")
+                            Text(tr("backup_share_btn"))
                         }
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showExportDialog = false }) {
-                    Text("닫기")
+                    Text(tr("common_close"))
                 }
             }
         )
@@ -579,11 +587,11 @@ fun SettingsScreen(
     if (showImportDialog) {
         AlertDialog(
             onDismissRequest = { showImportDialog = false },
-            title = { Text("로컬 백업 데이터 복원", fontWeight = FontWeight.Bold) },
+            title = { Text(tr("backup_import_title"), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "클립보드나 파일 등에서 복사해둔 백업 문자열(AES 암호문)을 하단에 붙여넣고, 생성 시 기입한 비밀번호를 일치시켜 조율 복구합니다.",
+                        text = tr("backup_import_desc"),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -591,7 +599,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = importPayloadInput,
                         onValueChange = { importPayloadInput = it },
-                        label = { Text("백업 암호문 문자열 붙여넣기") },
+                        label = { Text(tr("backup_import_payload_label")) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(100.dp)
@@ -602,7 +610,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = passwordInput,
                         onValueChange = { passwordInput = it },
-                        label = { Text("매칭 비밀번호 기입") },
+                        label = { Text(tr("backup_import_password_label")) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("import_password_field"),
@@ -623,15 +631,12 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "기존 연구 데이터 덮어쓰기",
+                                text = tr("backup_import_wipe_study"),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = if (wipeStudyOnImport)
-                                    "복원 전에 모든 연구 세션·관찰·마킹·해석·명제·개요·적용·태그를 비웁니다. 기존 연구 데이터가 사라집니다."
-                                else
-                                    "기본값: 백업의 study 항목을 기존 데이터와 병합(같은 ID는 덮어씀, 다른 ID는 보존)합니다.",
+                                text = tr(if (wipeStudyOnImport) "backup_import_wipe_study_on" else "backup_import_wipe_study_off"),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -650,17 +655,17 @@ fun SettingsScreen(
                             )
                             showImportDialog = false
                         } else {
-                            viewModel.setOperationsMessage("백업 텍스트와 비밀번호를 빠짐없이 기입하세요.")
+                            viewModel.setOperationsMessage(msgImportFieldsRequired)
                         }
                     },
                     modifier = Modifier.testTag("confirm_import_button")
                 ) {
-                    Text("복원 개시")
+                    Text(tr("backup_import_btn"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showImportDialog = false }) {
-                    Text("닫기")
+                    Text(tr("common_close"))
                 }
             }
         )
@@ -670,10 +675,10 @@ fun SettingsScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            title = { Text("데이터 완전 파기 확인", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) },
+            title = { Text(tr("wipe_confirm_title"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) },
             text = {
                 Text(
-                    text = "이 작업을 완료하면 모든 개인 묵상 메모, 공부 이력, 스트릭 콤보가 단 한 개도 남지 않고 스마트폰 내부에서 영구 제거됩니다. 계속하시겠습니까?",
+                    text = tr("wipe_confirm_desc"),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -681,19 +686,50 @@ fun SettingsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.clearAllNotes()
-                        viewModel.resetStatistics()
+                        viewModel.wipeAllUserData()
                         showClearDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.testTag("confirm_wipe_button")
                 ) {
-                    Text("모두 말소 파기")
+                    Text(tr("wipe_confirm_btn"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
-                    Text("취소")
+                    Text(tr("common_cancel"))
+                }
+            }
+        )
+    }
+
+    // 4. 성경 자료 파기 확인. 하이라이트가 함께 사라지므로 확인 없이 지우지 않는다.
+    if (showPurgeBibleDialog) {
+        AlertDialog(
+            onDismissRequest = { showPurgeBibleDialog = false },
+            title = { Text(tr("purge_bible_confirm_title"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) },
+            text = {
+                Text(
+                    text = tr("purge_bible_confirm_desc"),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.clearBibleData()
+                        showPurgeBibleDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_purge_bible_button")
+                ) {
+                    Text(tr("settings_data_wipe_btn"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPurgeBibleDialog = false }) {
+                    Text(tr("common_cancel"))
                 }
             }
         )

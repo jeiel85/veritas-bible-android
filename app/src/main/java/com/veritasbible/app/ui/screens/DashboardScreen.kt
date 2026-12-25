@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.veritasbible.app.data.ReadingLog
 import com.veritasbible.app.ui.BibleViewModel
+import com.veritasbible.app.ui.tr
+import com.veritasbible.app.ui.trf
 import kotlin.math.max
 
 @Composable
@@ -60,7 +62,7 @@ fun DashboardScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Text(
-                    text = "성경 독서 분석 대시보드",
+                    text = tr("dash_title"),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface
@@ -97,27 +99,27 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         MetricBox(
-                            title = "읽은 총 구절",
+                            title = tr("dash_total_verses"),
                             value = "$totalVersesRead",
-                            unit = "절",
+                            unit = tr("dash_unit_verses"),
                             icon = Icons.Filled.MenuBook,
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.weight(1f)
                         )
                         MetricBox(
-                            title = "묵상 누적 장수",
+                            title = tr("dash_total_chapters"),
                             value = "$totalChaptersRead",
-                            unit = "장",
+                            unit = tr("dash_unit_chapters"),
                             icon = Icons.Filled.CollectionsBookmark,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.weight(1f)
                         )
                         MetricBox(
-                            title = "합산 공부 시간",
+                            title = tr("dash_total_time"),
                             value = "$totalMinutesSpent",
-                            unit = "분",
+                            unit = tr("dash_unit_minutes"),
                             icon = Icons.Filled.HourglassEmpty,
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -158,7 +160,7 @@ fun DashboardScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "최근 독서 이력 일계표",
+                            text = tr("dash_history_title"),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -180,7 +182,7 @@ fun DashboardScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "사용자 독서 데이터가 기록되지 않았습니다. 성경 리더에서 구절을 읽으면 매일 통계가 확장됩니다.",
+                                    text = tr("dash_history_empty"),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.fillMaxWidth(),
@@ -206,11 +208,11 @@ fun DashboardScreen(
     if (showGoalDialog) {
         AlertDialog(
             onDismissRequest = { showGoalDialog = false },
-            title = { Text("독서 장수 목표 기입", fontWeight = FontWeight.Bold) },
+            title = { Text(tr("dash_goal_dialog_title"), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
-                        text = "목표 연간/분기 묵상 장수를 재합산 기입해 주세요. 현재 완료된 누적 장수와 결합되어 목표 달성률을 환산해 줍니다.",
+                        text = tr("dash_goal_dialog_desc"),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 12.dp)
@@ -219,7 +221,7 @@ fun DashboardScreen(
                         value = goalInputText,
                         onValueChange = { goalInputText = it },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        label = { Text("목표 묵상 장 수") },
+                        label = { Text(tr("dash_goal_field_label")) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("goal_chapters_input"),
@@ -238,12 +240,12 @@ fun DashboardScreen(
                     },
                     modifier = Modifier.testTag("confirm_goal_button")
                 ) {
-                    Text("목표 설정")
+                    Text(tr("dash_goal_set_btn"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showGoalDialog = false }) {
-                    Text("취소")
+                    Text(tr("common_cancel"))
                 }
             }
         )
@@ -266,14 +268,14 @@ fun StreakCard(streak: Int) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "성경 공부 스트릭",
+                    text = tr("dash_streak_title"),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = if (streak > 0) "${streak}일 연속 성경 연구 중! 🔥" else "오늘의 말씀 공부를 시작해 보세요!",
+                    text = if (streak > 0) trf("dash_streak_active", streak) else tr("dash_streak_empty"),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onPrimary
@@ -400,7 +402,7 @@ fun GoalProgressCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "목표 달성 진척도",
+                        text = tr("dash_goal_progress_title"),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -408,7 +410,7 @@ fun GoalProgressCard(
                 }
 
                 TextButton(onClick = onModifyClick) {
-                    Text("목표 변경", fontSize = 12.sp)
+                    Text(tr("dash_goal_change_btn"), fontSize = 12.sp)
                 }
             }
 
@@ -421,7 +423,7 @@ fun GoalProgressCard(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
-                    text = "목표 ${goal.targetChapters}장 중 ${goal.completedChapters}장 완독",
+                    text = trf("dash_goal_progress_desc", goal.targetChapters, goal.completedChapters),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -456,10 +458,11 @@ fun WeeklyReadingGraphCard(logs: List<ReadingLog>) {
     val textLabelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f).toArgb()
 
     // Filter last 5 logs for graph display
-    val graphLogs = remember(logs) {
+    val emptyLabel = tr("dash_graph_empty_label")
+    val graphLogs = remember(logs, emptyLabel) {
         logs.reversed().takeLast(5).ifEmpty {
             listOf(
-                ReadingLog(dateString = "준비", countVerses = 0, countChapters = 0, sessionDurationSec = 0)
+                ReadingLog(dateString = emptyLabel, countVerses = 0, countChapters = 0, sessionDurationSec = 0)
             )
         }
     }
@@ -476,7 +479,7 @@ fun WeeklyReadingGraphCard(logs: List<ReadingLog>) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "최근 독서 추이 (읽은 구절 수/일)",
+                text = tr("dash_graph_title"),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -581,7 +584,7 @@ fun HistoryLogItem(log: ReadingLog) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "총 ${log.countChapters}개 장 접속 기입 완료",
+                    text = trf("dash_log_chapters", log.countChapters),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -589,26 +592,26 @@ fun HistoryLogItem(log: ReadingLog) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "${log.countVerses}절",
+                        text = trf("dash_log_verses", log.countVerses),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "읽음",
+                        text = tr("dash_log_read_label"),
                         fontSize = 9.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "${durationMins}분",
+                        text = trf("dash_log_minutes", durationMins),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.secondary
                     )
                     Text(
-                        text = "묵상",
+                        text = tr("dash_log_time_label"),
                         fontSize = 9.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -624,7 +627,8 @@ fun computeStreak(logs: List<ReadingLog>): Int {
     val datesSet = logs.map { it.dateString }.toSet()
     var streak = 0
     val calendar = java.util.Calendar.getInstance()
-    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+    // 기록을 남길 때와 같은 형식·로캘(BibleRepository.todayString)로 맞춘다.
+    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
 
     // Start checking from today backwards
     while (true) {
