@@ -216,7 +216,7 @@ private fun VerseBlock(
                     quoted(verse.text), style = scriptureStyle(fontSize, false, chapel.ink),
                     onTextLayout = { layout = it },
                     modifier = Modifier
-                        .onPlaced { at -> root[0]?.takeIf { it.isAttached }?.let { r -> layout?.let { l -> place(r.localPositionOf(at, Offset.Zero), l) } } }
+                        .onPlaced { at -> root[0]?.takeIf { it.isAttached && at.isAttached }?.let { r -> layout?.let { l -> place(r.localPositionOf(at, Offset.Zero), l) } } }
                         .drawBehind {
                             val l = layout ?: return@drawBehind
                             val px = fontSize.sp.toPx()

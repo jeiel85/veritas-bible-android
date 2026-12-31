@@ -85,6 +85,9 @@ interface StudyMarkupDao {
     @Query("SELECT * FROM study_markups WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): StudyMarkup?
 
+    @Query("SELECT * FROM study_markups WHERE sessionId = :sessionId AND verseId = :verseId AND startOffset = :start AND endOffset = :end LIMIT 1")
+    suspend fun findAt(sessionId: String, verseId: Int, start: Int, end: Int): StudyMarkup?
+
     @Upsert
     suspend fun upsert(markup: StudyMarkup)
 

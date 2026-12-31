@@ -70,7 +70,11 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       // 화면 시험이 창 그림과 2560x1600 화면을 함께 들고 있어 기본 512MB로는 빠듯하다.
-      all { it.maxHeapSize = "1g" }
+      all {
+        it.maxHeapSize = "1g"
+        // CI 에서는 기록만 남으므로 실패한 까닭을 다 적는다.
+        it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+      }
     }
   }
 

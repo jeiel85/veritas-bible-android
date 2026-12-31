@@ -213,7 +213,7 @@ class ScreensTest {
             wait("chapter_window")
             shot("07_window")
             tap("pane_24")
-            compose.waitUntil(20_000) { prefs.getInt("reader_last_chapter", 0) == 24 }
+            compose.waitUntil(20_000) { compose.waitForIdle(); prefs.getInt("reader_last_chapter", 0) == 24 }
             assertEquals("시편", prefs.getString("reader_last_book", null))
             wait("passage_1")
             compose.waitUntil(20_000) { compose.onAllNodesWithTag("chapter_window").fetchSemanticsNodes().isEmpty() }

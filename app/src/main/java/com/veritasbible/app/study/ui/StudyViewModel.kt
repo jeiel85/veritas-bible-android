@@ -412,7 +412,8 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         work("study_msg_save_failed") {
             if (existingMarkupId != null) {
                 repository.deleteMarkup(existingMarkupId, sessionId)
-            } else if (selectedText.isNotBlank() && endOffset > startOffset) {
+            } else if (selectedText.isNotBlank() && endOffset > startOffset && repository.findMarkupAt(sessionId, verse.id, startOffset, endOffset) == null) {
+                // 화면이 방금 만든 표시를 그리기 전에 또 누른 것이면 겹쳐 만들지 않는다.
                 repository.addMarkup(
                     sessionId = sessionId,
                     verseId = verse.id,
@@ -449,7 +450,7 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         work("study_msg_link_failed") {
             val (fromType, toType) = LinkType.defaultMarkTypes(linkType)
-            val fromId = fromExistingId ?: repository.addMarkup(
+            val fromId = fromExistingId ?: repository.findMarkupAt(sessionId, fromVerse.id, fromStart, fromEnd)?.id ?: repository.addMarkup(
                 sessionId = sessionId,
                 verseId = fromVerse.id,
                 book = fromVerse.book,
@@ -460,7 +461,7 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
                 selectedText = fromText,
                 markType = fromType
             ).id
-            val toId = toExistingId ?: repository.addMarkup(
+            val toId = toExistingId ?: repository.findMarkupAt(sessionId, toVerse.id, toStart, toEnd)?.id ?: repository.addMarkup(
                 sessionId = sessionId,
                 verseId = toVerse.id,
                 book = toVerse.book,

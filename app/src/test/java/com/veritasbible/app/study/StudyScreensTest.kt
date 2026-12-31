@@ -88,6 +88,9 @@ class StudyScreensTest {
 
     private fun wait(tag: String) = compose.waitUntil(60_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 
+    /** DB 를 보며 기다린다. 그동안에도 메인 루퍼를 돌려야 ViewModel 의 다음 걸음과 화면이 따라온다. */
+    private fun until(condition: () -> Boolean) = compose.waitUntil(20_000) { compose.waitForIdle(); condition() }
+
     private fun tap(tag: String) {
         wait(tag)
         compose.onNodeWithTag(tag).performClick()
@@ -152,7 +155,7 @@ class StudyScreensTest {
         tap("study_report_generate")
         wait("study_report_preview_card")
         // 나간 뒤에도 어느 단계에 있었는지 남는다.
-        compose.waitUntil(20_000) { runBlocking { db.studySessionDao().findById(john)?.currentStage == StudyStep.REPORT.stage } }
+        until { runBlocking { db.studySessionDao().findById(john)?.currentStage == StudyStep.REPORT.stage } }
     }
 
     @Test
@@ -168,13 +171,14 @@ class StudyScreensTest {
         val first = runBlocking { db.bibleDao().getVersesByBookChapter("요한복음", 3) }.first { it.verse == 1 }.text
         tap("study_tap_mode_mark")
         touch(first, "관원이라")
-        compose.waitUntil(20_000) { marks(john).size == before + 1 }
+        until { marks(john).size == before + 1 }
         val made = marks(john).single { it.selectedText == "관원이라" }
         assertEquals(first.indexOf("관원이라"), made.startOffset)
         assertEquals(MarkType.KEYWORD, made.markType)
-        // 같은 말을 다시 누르면 표시가 지워진다.
+        // 화면에 뜬 표시를 다시 누르면 지워진다.
+        wait("study_markup_item_${made.id}")
         touch(first, "관원이라")
-        compose.waitUntil(20_000) { marks(john).size == before }
+        until { marks(john).size == before }
 
         // 메모를 적고 다른 말과 이은 표시는 한 번 눌러서는 지워지지 않는다.
         val second = runBlocking { db.bibleDao().getVersesByBookChapter("요한복음", 3) }.first { it.verse == 2 }.text
@@ -187,10 +191,10 @@ class StudyScreensTest {
         tap("study_tap_mode_link")
         touch(first, "니고데모라")
         touch(first, "하는")
-        compose.waitUntil(20_000) { marks(john).size == before + 2 }
+        until { marks(john).size == before + 2 }
         val (subject, verb) = marks(john).let { all -> all.single { it.selectedText == "니고데모라" } to all.single { it.selectedText == "하는" } }
         assertEquals(MarkType.SUBJECT to MarkType.VERB, subject.markType to verb.markType)
-        compose.waitUntil(20_000) {
+        until {
             runBlocking { db.studyMarkupLinkDao().observeBySession(john).first() }.any { it.fromMarkupId == subject.id && it.toMarkupId == verb.id && it.linkType == LinkType.SUBJECT_VERB }
         }
     }
@@ -206,7 +210,7 @@ class StudyScreensTest {
         wait("study_application_truth")
         compose.onNodeWithTag("study_application_truth").performScrollTo().performTextInput("성령으로 난다")
         compose.onNodeWithTag("study_application_practiced_box").performScrollTo().performClick()
-        compose.waitUntil(20_000) { runBlocking { db.studyApplicationDao().findBySession(john) }?.practiced == true }
+        until { runBlocking { db.studyApplicationDao().findBySession(john) }?.practiced == true }
         compose.waitForIdle()
         assertEquals("성령으로 난다", runBlocking { db.studyApplicationDao().findBySession(john) }?.truthStatement)
         compose.onNodeWithTag("study_application_truth").performScrollTo().assertTextContains("성령으로 난다")

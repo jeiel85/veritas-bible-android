@@ -322,6 +322,10 @@ class StudyRepository(
         markup
     }
 
+    /** 그 자리에 꼭 맞는 표시. */
+    suspend fun findMarkupAt(sessionId: String, verseId: Int, start: Int, end: Int): StudyMarkup? =
+        withContext(Dispatchers.IO) { markupDao.findAt(sessionId, verseId, start, end) }
+
     suspend fun updateMarkupMemo(markupId: String, memo: String?) = withContext(Dispatchers.IO) {
         val current = markupDao.findById(markupId) ?: return@withContext
         markupDao.update(
