@@ -1,6 +1,7 @@
 package com.veritasbible.app.ui
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.veritasbible.app.data.AppDatabase
@@ -230,9 +231,8 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
         _appLanguage.value = lang
     }
 
-    fun changeReaderFontSize(delta: Int) {
-        val next = (_readerFontSize.value + delta)
-            .coerceIn(ReaderPreferences.MIN_FONT_SIZE, ReaderPreferences.MAX_FONT_SIZE)
+    fun setReaderFontSize(points: Int) {
+        val next = points.coerceIn(ReaderPreferences.MIN_FONT_SIZE, ReaderPreferences.MAX_FONT_SIZE)
         readerPrefs.fontSize = next
         _readerFontSize.value = next
     }
@@ -265,6 +265,7 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
                 _downloadStatus.value = text("vm_importing_verses", label)
             }
 
+            refreshBookCatalog()
             restoreLastPosition()
             _downloadProgress.value = 1f
             _downloadStatus.value = text("vm_setup_complete")
@@ -429,8 +430,14 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveNote(verseId: Int, book: String, chapter: Int, verse: Int, textContent: String) {
         viewModelScope.launch {
-            repository.saveNoteWithEncryption(verseId, book, chapter, verse, textContent)
-            setOperationsMessage(text("vm_note_saved"))
+            val saved = try {
+                repository.saveNoteWithEncryption(verseId, book, chapter, verse, textContent)
+                true
+            } catch (e: java.security.GeneralSecurityException) {
+                Log.w("BibleViewModel", "note encryption failed", e)
+                false
+            }
+            setOperationsMessage(text(if (saved) "vm_note_saved" else "vm_note_save_failed"))
         }
     }
 

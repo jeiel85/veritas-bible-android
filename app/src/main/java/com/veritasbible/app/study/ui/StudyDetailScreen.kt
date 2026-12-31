@@ -9,6 +9,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.veritasbible.app.study.data.LinkType
 import com.veritasbible.app.study.data.MarkType
+import com.veritasbible.app.study.data.StudyMarkup
 import com.veritasbible.app.study.data.StudySession
 import com.veritasbible.app.ui.BibleViewModel
 import com.veritasbible.app.ui.LocalAppLanguage
@@ -50,6 +52,7 @@ import com.veritasbible.app.ui.chapel.rememberSunSlant
 import com.veritasbible.app.ui.chapel.rememberWindows
 import com.veritasbible.app.ui.chapel.wholeCamera
 import com.veritasbible.app.ui.tr
+import com.veritasbible.app.ui.trf
 
 /** 이보다 넓으면 본문과 단계를 나란히 놓는다. */
 private val WideFrom = 840.dp
@@ -95,11 +98,19 @@ private fun StudyRoom(session: StudySession, window: BookWindow?, fontSize: Int,
     val passage = remember { PassageState() }
     val range = formatRange(session, LocalAppLanguage.current)
     val panels = rememberSaveableStateHolder()
+    // 자판이 뜨고 지면 본문이 다른 자리에 다시 놓인다. 읽던 절은 여기서 붙들고 있는다.
+    val reading = rememberLazyListState()
+    var erasing by remember { mutableStateOf<StudyMarkup?>(null) }
 
     val text: @Composable (Modifier, Dp) -> Unit = { m, top ->
         PassageText(
-            verses, markups, links, passage, fontSize, top = top, modifier = m,
-            onMark = { viewModel.toggleTokenMarkup(session.id, it.verse, it.start, it.end, it.text, MarkType.KEYWORD, it.markupId) },
+            verses, markups, links, passage, fontSize, reading, top = top, modifier = m,
+            onMark = { word ->
+                // 메모를 적었거나 다른 말과 이은 표시는 손끝 한 번에 지우지 않고 묻는다.
+                val known = markups.firstOrNull { it.id == word.markupId }
+                if (known != null && (!known.memo.isNullOrBlank() || links.any { it.fromMarkupId == known.id || it.toMarkupId == known.id })) erasing = known
+                else viewModel.toggleTokenMarkup(session.id, word.verse, word.start, word.end, word.text, MarkType.KEYWORD, word.markupId)
+            },
             // 먼저 누른 말이 주어, 나중에 누른 말이 동사다.
             onConnect = { a, b ->
                 viewModel.connectTokens(session.id, LinkType.SUBJECT_VERB, a.verse, a.start, a.end, a.text, a.markupId, b.verse, b.start, b.end, b.text, b.markupId)
@@ -131,6 +142,9 @@ private fun StudyRoom(session: StudySession, window: BookWindow?, fontSize: Int,
             }
         }
     }
+    erasing?.let { target ->
+        DeleteDialog(tr("study_markup_delete_title"), trf("study_markup_delete_desc", target.selectedText), { erasing = null }) { viewModel.deleteMarkup(target) }
+    }
     // 자판이 올라오면 쓰는 칸에 자리를 내준다.
     val typing = WindowInsets.isImeVisible
 
@@ -142,7 +156,7 @@ private fun StudyRoom(session: StudySession, window: BookWindow?, fontSize: Int,
                     CompactHead(session, range, window, onBack)
                     text(Modifier.weight(1f).fillMaxWidth(), 12.dp)
                 } else HungWindow(session, range, window, minOf(212.dp, full * .27f), onBack) { text(Modifier.fillMaxSize(), 22.dp) }
-                PassageShelf(passage, markups, range, null)
+                if (!typing) PassageShelf(passage, markups, range, null)
             }
             Pillar()
             Column(Modifier.weight(.53f).fillMaxHeight()) {

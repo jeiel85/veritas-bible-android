@@ -165,7 +165,11 @@ internal fun ApplicationPanel(session: StudySession, viewModel: StudyViewModel) 
                 CarvedArea(tr("study_application_action_label"), action, { action = it }, tag = "study_application_action", hint = tr("study_application_action_hint"))
                 DueDate(due) { due = it }
             }
-            LampRow(tr("study_application_practiced_label"), saved?.practiced == true, { viewModel.toggleApplicationPracticed(session.id) }, Modifier.fillMaxWidth().padding(top = 14.dp).testTag("study_application_practiced_box"))
+            LampRow(tr("study_application_practiced_label"), saved?.practiced == true, {
+                // 저장한 적이 없으면 쓰던 글도 함께 저장한다. 빈 기록이 먼저 생기면 칸이 비워진다.
+                if (saved == null) viewModel.saveApplication(session.id, truth, mirror, adjust, action, due, practiced = true)
+                else viewModel.toggleApplicationPracticed(session.id)
+            }, Modifier.fillMaxWidth().padding(top = 14.dp).testTag("study_application_practiced_box"))
             Spacer(Modifier.height(16.dp))
             StoneButton(tr("common_save"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_application_save")) {
                 viewModel.saveApplication(session.id, truth, mirror, adjust, action, due)

@@ -6,18 +6,22 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
@@ -172,6 +176,14 @@ class StudyScreensTest {
         touch(first, "관원이라")
         compose.waitUntil(20_000) { marks(john).size == before }
 
+        // 메모를 적고 다른 말과 이은 표시는 한 번 눌러서는 지워지지 않는다.
+        val second = runBlocking { db.bibleDao().getVersesByBookChapter("요한복음", 3) }.first { it.verse == 2 }.text
+        touch(second, "그가")
+        compose.onNodeWithText(LanguageManager.getTranslation("study_markup_delete_title", "KO")).assertIsDisplayed()
+        compose.onNodeWithText(LanguageManager.getTranslation("common_cancel", "KO")).performClick()
+        compose.waitForIdle()
+        assertEquals(before, marks(john).size)
+
         tap("study_tap_mode_link")
         touch(first, "니고데모라")
         touch(first, "하는")
@@ -181,6 +193,23 @@ class StudyScreensTest {
         compose.waitUntil(20_000) {
             runBlocking { db.studyMarkupLinkDao().observeBySession(john).first() }.any { it.fromMarkupId == subject.id && it.toMarkupId == verb.id && it.linkType == LinkType.SUBJECT_VERB }
         }
+    }
+
+    /** 저장하기 전에 등을 켜도 쓰던 글이 남고, 그 글이 함께 저장된다. */
+    @Test
+    fun application_keepsTheWritingWhenTheLampIsLitFirst() = openStudy(prepare = { StudySample.fill(db) }) { john ->
+        tap("tab_study")
+        tap("study_session_card_$john")
+        wait("study_passage")
+        compose.onNodeWithTag(StudyStep.APPLICATION.tag).performScrollTo().performClick()
+        tap("study_passage_fold")
+        wait("study_application_truth")
+        compose.onNodeWithTag("study_application_truth").performScrollTo().performTextInput("성령으로 난다")
+        compose.onNodeWithTag("study_application_practiced_box").performScrollTo().performClick()
+        compose.waitUntil(20_000) { runBlocking { db.studyApplicationDao().findBySession(john) }?.practiced == true }
+        compose.waitForIdle()
+        assertEquals("성령으로 난다", runBlocking { db.studyApplicationDao().findBySession(john) }?.truthStatement)
+        compose.onNodeWithTag("study_application_truth").performScrollTo().assertTextContains("성령으로 난다")
     }
 
     @Test

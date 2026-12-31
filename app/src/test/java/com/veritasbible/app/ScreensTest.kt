@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -174,6 +175,27 @@ class ScreensTest {
             compose.onNodeWithTag("search_text_input").performTextInput("태초에")
             waitText("창세기 1장")
             shot("05_search")
+        }
+    }
+
+    @Test
+    fun search_opensAVerseDeepInTheChapterInBothLanguages() {
+        returning("요한복음", 1, mode = "COMBINED")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("passage_1")
+            val verse = runBlocking { AppDatabase.getDatabase(context).bibleDao().getVersesByBookChapter("요한복음", 3) }.first { it.verse == 16 }
+            tap("tab_search")
+            compose.onNodeWithTag("search_text_input").performTextInput("독생자를 주셨으니")
+            tap("search_result_item_${verse.id}")
+            wait("passage_16")
+            compose.waitForIdle()
+            compose.onAllNodesWithTag("passage_16").onFirst().assertIsDisplayed()
+            // 갈 곳을 남겨 두지 않는다. 다른 탭에 다녀와도 읽던 자리 그대로다.
+            compose.onNodeWithTag("scripture_list").performScrollToIndex(1)
+            compose.waitForIdle()
+            tap("tab_dashboard")
+            tap("tab_reader")
+            wait("passage_1")
         }
     }
 

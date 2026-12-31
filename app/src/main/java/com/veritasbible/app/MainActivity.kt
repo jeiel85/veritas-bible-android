@@ -183,20 +183,23 @@ fun VeritasApp(viewModel: BibleViewModel) {
     }
 
     if (showCreateDialog && openSessionId == null) {
-        StudyCreateDialog(
-            bibleViewModel = viewModel,
-            studyViewModel = studyViewModel,
-            initialRange = pendingStudyRange,
-            onDismiss = {
-                showCreateDialog = false
-                pendingStudyRange = null
-            },
-            onCreated = { newId ->
-                showCreateDialog = false
-                pendingStudyRange = null
-                openSessionId = newId
-            }
-        )
+        // 읽던 벽의 색을 그대로 입는다.
+        ChapelTheme(room, accent ?: room.soft) {
+            StudyCreateDialog(
+                bibleViewModel = viewModel,
+                studyViewModel = studyViewModel,
+                initialRange = pendingStudyRange,
+                onDismiss = {
+                    showCreateDialog = false
+                    pendingStudyRange = null
+                },
+                onCreated = { newId ->
+                    showCreateDialog = false
+                    pendingStudyRange = null
+                    openSessionId = newId
+                }
+            )
+        }
     }
 }
 

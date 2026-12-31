@@ -65,7 +65,7 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
                             style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 26.sp, color = chapel.soft)
                         )
                     }
-                    if (done == 0) Text(tr("rose_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
+                    if (done == 0) Text(tr(if (logs.any { it.countChapters > 0 }) "rose_empty_before" else "rose_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
                     Spacer(Modifier.height(30.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         Figure(number(streak), tr("dash_streak_days"), Modifier.weight(1f).testTag("streak_tracker_card"))
@@ -85,7 +85,7 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
             items(logs.take(14), key = { it.id }) { log ->
                 Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(dayLabel(log.dateString), style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = chapel.ink), modifier = Modifier.weight(1f))
-                    Text(trf("dash_day_line", log.countVerses, log.sessionDurationSec / 60), style = WholeWords.copy(fontFamily = Ui, fontSize = 14.sp, color = chapel.soft))
+                    Text(if (log.countChapters > 0) trf("dash_day_line_chapters", log.countChapters, log.countVerses, log.sessionDurationSec / 60) else trf("dash_day_line", log.countVerses, log.sessionDurationSec / 60), style = WholeWords.copy(fontFamily = Ui, fontSize = 14.sp, color = chapel.soft))
                 }
             }
     }

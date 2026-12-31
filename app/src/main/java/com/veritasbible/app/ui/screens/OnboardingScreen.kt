@@ -41,7 +41,7 @@ fun OnboardingScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     ChapelTheme(NightChapel, gold) {
         StoneRoom(modifier.fillMaxSize()) {
             // 창은 위에, 글과 단추는 손이 닿는 아래에 둔다. 낮은 화면에서는 굴려 본다.
-            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.room)) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween

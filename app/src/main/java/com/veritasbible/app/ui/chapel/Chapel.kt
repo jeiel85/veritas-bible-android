@@ -2,6 +2,10 @@ package com.veritasbible.app.ui.chapel
 
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.ColorScheme
@@ -196,3 +200,7 @@ fun StoneRoom(modifier: Modifier = Modifier, content: @Composable BoxScope.() ->
 val TypingDialog = DialogProperties(decorFitsSystemWindows = false)
 
 fun Modifier.aboveKeyboard(): Modifier = imePadding()
+
+/** 상태 막대와 화면 구멍만큼의 자리. 키보드는 뺀다. 대화 상자에 글을 적는 동안 뒤에 선 창과 본문이 눌리지 않는다. */
+val WindowInsets.Companion.room: WindowInsets
+    @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)

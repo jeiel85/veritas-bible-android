@@ -201,6 +201,10 @@ fun ScripturePassage(
     )
 }
 
+/** 우리말 옆에 놓는 영어의 먹빛. 한 걸음 물러서되, 하이라이트 위에서는 묻히지 않게 본문만큼 진하다. */
+@Composable
+fun englishInk(verse: BibleVerse): Color = LocalChapel.current.let { if (verse.highlightColor == null) it.soft else it.ink }
+
 /** 한 절을 두 언어로 나란히. 넓으면 번호를 가운데 두고 양쪽에, 좁으면 위아래로 놓는다. */
 @Composable
 fun ParallelVerse(
@@ -211,21 +215,21 @@ fun ParallelVerse(
     selected: Set<Int>,
     selectLabel: (Int) -> String,
     onVerse: (BibleVerse) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLayout: (SetText, TextLayoutResult) -> Unit = { _, _ -> }
 ) {
-    val chapel = LocalChapel.current
     val one = remember(verse) { Passage(listOf(verse)) }
     val englishSize = (size - 2).coerceAtLeast(11)
     if (wide) {
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-            ScripturePassage(one, false, size, accent, selected, selectLabel, onVerse, Modifier.weight(1f))
-            ScripturePassage(one, true, englishSize, accent, selected, selectLabel, onVerse, Modifier.weight(1f), color = chapel.soft)
+            ScripturePassage(one, false, size, accent, selected, selectLabel, onVerse, Modifier.weight(1f), onLayout = onLayout)
+            ScripturePassage(one, true, englishSize, accent, selected, selectLabel, onVerse, Modifier.weight(1f), color = englishInk(verse))
         }
     } else {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            ScripturePassage(one, false, size, accent, selected, selectLabel, onVerse)
+            ScripturePassage(one, false, size, accent, selected, selectLabel, onVerse, onLayout = onLayout)
             if (!missingKorean(verse)) {
-                ScripturePassage(one, true, englishSize, accent, selected, selectLabel, onVerse, Modifier.padding(start = (size * .5f).dp), color = chapel.soft)
+                ScripturePassage(one, true, englishSize, accent, selected, selectLabel, onVerse, Modifier.padding(start = (size * .5f).dp), color = englishInk(verse))
             }
         }
     }

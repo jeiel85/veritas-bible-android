@@ -65,7 +65,10 @@ import com.veritasbible.app.ui.isEnglishUi
 import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 import com.veritasbible.app.util.LanguageManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -188,14 +191,20 @@ private fun ReaderRoom(
     LaunchedEffect(pending, passages) {
         val to = pending ?: return@LaunchedEffect
         val index = passageItemIndex(passages, to) ?: return@LaunchedEffect
-        list.scrollToItem(index)
-        val passage = passages.getOrNull(index - 1)
-        val verse = passage?.verses?.firstOrNull { it.verse == to.verse }
-        if (passage != null && verse != null) {
-            val laid = withTimeoutOrNull(800) { snapshotFlow { layouts[passage.key] }.filterNotNull().first() }
-            val top = laid?.let { (set, l) -> set.ranges.first { it.first.id == verse.id }.second.let { r -> l.getLineTop(l.getLineForOffset(r.start)) } } ?: 0f
-            list.scrollBy(top - with(density) { 132.dp.toPx() })
-            arrived = verse.id
+        try {
+            list.scrollToItem(index)
+            val passage = passages.getOrNull(index - 1)
+            val verse = passage?.verses?.firstOrNull { it.verse == to.verse }
+            if (passage != null && verse != null) {
+                arrived = verse.id
+                val laid = withTimeoutOrNull(800) { snapshotFlow { layouts[passage.key] }.filterNotNull().first() }
+                val top = laid?.let { (set, l) -> set.ranges.first { it.first.id == verse.id }.second.let { r -> l.getLineTop(l.getLineForOffset(r.start)) } } ?: 0f
+                list.scrollBy(top - with(density) { 132.dp.toPx() })
+            }
+        } catch (_: CancellationException) {
+            // 본문이 바뀌어 끊긴 것이면 여기서 나가고 다음 차례가 마저 간다.
+            // 손으로 끌어 끊긴 것이면 거기서 멈춘다. 갈 곳을 남겨 두면 나중에 갑자기 이 절로 튄다.
+            currentCoroutineContext().ensureActive()
         }
         viewModel.consumePendingScroll()
     }
@@ -275,7 +284,7 @@ private fun ReaderRoom(
         }
     ) {
         val wide = maxWidth >= 700.dp
-        val insets = WindowInsets.safeDrawing.asPaddingValues()
+        val insets = WindowInsets.room.asPaddingValues()
         val top = insets.calculateTopPadding()
         val bottom = insets.calculateBottomPadding()
         val slant = rememberSunSlant()
@@ -484,9 +493,9 @@ private fun Scripture(
                         val one = passage
                         Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
                             ScripturePassage(one, false, fontSize, accent, picked, selectLabel, onVerse, Modifier.weight(1f), onLayout = { s, l -> layouts[passage.key] = s to l })
-                            ScripturePassage(one, true, fontSize - 2, accent, picked, selectLabel, onVerse, Modifier.weight(1f), color = LocalChapel.current.soft)
+                            ScripturePassage(one, true, fontSize - 2, accent, picked, selectLabel, onVerse, Modifier.weight(1f), color = englishInk(verse))
                         }
-                    } else ParallelVerse(verse, false, fontSize, accent, picked, selectLabel, onVerse)
+                    } else ParallelVerse(verse, false, fontSize, accent, picked, selectLabel, onVerse, onLayout = { s, l -> layouts[passage.key] = s to l })
                 }
             } else {
                 ScripturePassage(

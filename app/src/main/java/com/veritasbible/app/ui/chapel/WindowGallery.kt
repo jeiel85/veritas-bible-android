@@ -122,7 +122,7 @@ private fun Corridor(
         }
         LazyColumn(
             state = list,
-            contentPadding = WindowInsets.safeDrawing.asPaddingValues().let {
+            contentPadding = WindowInsets.room.asPaddingValues().let {
                 PaddingValues(start = side, end = side, top = it.calculateTopPadding() + 8.dp, bottom = it.calculateBottomPadding() + 40.dp)
             },
             modifier = Modifier.fillMaxSize().testTag("window_gallery")
@@ -166,14 +166,14 @@ private fun Corridor(
             }
         }
         // 위로 지나가는 창과 이름은 닫기 단추에 잘리지 않고 벽 속으로 물러난다. 맨 위에 서 있을 때는 상태 막대만 가린다.
-        val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+        val top = WindowInsets.room.asPaddingValues().calculateTopPadding()
         val walked by remember { derivedStateOf { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / 160f).coerceAtMost(1f) } }
         Spacer(Modifier.fillMaxWidth().height(top + 104.dp).drawBehind {
             val rest = (top + 20.dp).toPx()
             drawRect(Brush.verticalGradient(0f to chapel.stone.copy(alpha = .94f), .6f to chapel.stone.copy(alpha = .7f), 1f to chapel.stone.copy(alpha = 0f), endY = rest), size = Size(size.width, rest))
             if (walked > 0f) drawRect(Brush.verticalGradient(0f to chapel.stone, .56f to chapel.stone.copy(alpha = .94f), 1f to chapel.stone.copy(alpha = 0f)), alpha = walked)
         })
-        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(8.dp)) {
+        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.room).padding(8.dp)) {
             Icon(Icons.Rounded.Close, tr("common_close"), tint = chapel.ink)
         }
     }
@@ -232,7 +232,7 @@ private fun BeforeWindow(
     val slant = rememberSunSlant()
     val density = LocalDensity.current
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.room),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

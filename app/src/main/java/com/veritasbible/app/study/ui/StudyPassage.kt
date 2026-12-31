@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -133,10 +132,9 @@ private class VersePlace(val index: Int, val origin: Offset, val layout: TextLay
 @Composable
 internal fun PassageText(
     verses: List<BibleVerse>, markups: List<StudyMarkup>, links: List<StudyMarkupLink>, state: PassageState, fontSize: Int,
-    onMark: (Word) -> Unit, onConnect: (Word, Word) -> Unit, modifier: Modifier = Modifier, top: Dp = 16.dp
+    list: LazyListState, onMark: (Word) -> Unit, onConnect: (Word, Word) -> Unit, modifier: Modifier = Modifier, top: Dp = 16.dp
 ) {
     val chapel = LocalChapel.current
-    val list = rememberLazyListState()
     val byVerse = remember(markups) { markups.groupBy { it.verseId } }
     val byId = remember(markups) { markups.associateBy { it.id } }
     val order = remember(verses) { verses.withIndex().associate { (i, v) -> v.id to i } }

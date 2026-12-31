@@ -43,6 +43,7 @@ import com.veritasbible.app.ui.chapel.*
 import com.veritasbible.app.ui.isEnglishUi
 import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
+import kotlin.math.roundToInt
 
 /** 돌을 깎아 만든 단추. [primary] 면 창의 색이 배어 있다. */
 @Composable
@@ -88,7 +89,7 @@ internal fun VersePalette(
             .drawBehind {
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, .10f to chapel.raised, 1f to chapel.raised))
             }
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(WindowInsets.room.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .padding(start = 24.dp, end = 12.dp, top = 34.dp, bottom = 14.dp)
             .testTag("action_palette_card"),
         contentAlignment = Alignment.TopCenter
@@ -205,7 +206,7 @@ internal fun TypeSheet(viewModel: BibleViewModel, accent: Color, onDismiss: () -
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (isEnglishUi()) "A" else "가", style = WholeWords.copy(fontFamily = Scripture, fontSize = 14.sp, color = chapel.soft))
                 Slider(
-                    value = points.toFloat(), onValueChange = { viewModel.changeReaderFontSize(it.toInt() - points) },
+                    value = points.toFloat(), onValueChange = { viewModel.setReaderFontSize(it.roundToInt()) },
                     valueRange = ReaderPreferences.MIN_FONT_SIZE.toFloat()..ReaderPreferences.MAX_FONT_SIZE.toFloat(),
                     colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = chapel.ink.copy(alpha = .16f)),
                     modifier = Modifier.weight(1f).padding(horizontal = 14.dp).testTag("type_size_slider")
