@@ -1,5 +1,6 @@
 package com.veritasbible.app
 
+import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.compose.ui.geometry.Offset
@@ -122,6 +123,18 @@ class ScreensTest {
                 ReadingLog(dateString = key.format(day.time), countVerses = minutes * 5, countChapters = 0, sessionDurationSec = minutes * 60L)
             }
         )
+    }
+
+    /** 벽을 고른 적이 없으면 앱의 밝기를 따르고, 고른 벽은 그대로 남는다. */
+    @Test
+    fun wall_followsTheAppUntilChosen() {
+        fun wall(theme: String, chosen: String?): String {
+            prefs.edit().clear().putString("theme_mode", theme).apply { if (chosen != null) putString("reader_theme", chosen) }.commit()
+            return BibleViewModel(context.applicationContext as Application).readerTheme.value
+        }
+        assertEquals("LIGHT", wall("LIGHT", null))
+        assertEquals("COSMIC_NIGHT", wall("DARK", null))
+        for (chosen in listOf("COSMIC_NIGHT", "SEPIA", "LIGHT")) for (theme in listOf("LIGHT", "DARK")) assertEquals(chosen, wall(theme, chosen))
     }
 
     @Test
