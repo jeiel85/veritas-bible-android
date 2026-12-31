@@ -1,7 +1,6 @@
 package com.veritasbible.app.study.report
 
 import com.veritasbible.app.data.BibleVerse
-import com.veritasbible.app.study.data.MarkType
 import com.veritasbible.app.study.data.ObservationQuestion
 import com.veritasbible.app.study.data.PropositionStatus
 import com.veritasbible.app.study.data.StudyApplication
@@ -15,147 +14,87 @@ import com.veritasbible.app.study.data.StudyOutlineNode
 import com.veritasbible.app.study.data.StudyProposition
 import com.veritasbible.app.study.data.StudySession
 import com.veritasbible.app.study.data.StudyThemeCheck
+import com.veritasbible.app.util.LanguageManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * 연구 세션 전체 결과를 Markdown 문자열로 직렬화한다.
- *
- * 외부 라이브러리 없이 순수 문자열 빌더로 작성한다. PDF 출력은
- * 별도 단계로 분리해 후속 Goal에서 다룬다.
- *
- * 라벨은 한·영 두 가지를 지원한다. 영어가 아닌 모든 값은 기본
- * 한국어로 처리해 출시 환경에서 누락된 키가 있어도 작동하도록 한다.
+ * 연구 한 편을 Markdown 글로 엮는다. 제목과 이름은 [Labels] 의 언어를 따른다.
  */
 class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
 
     /**
-     * 사용자 노출 라벨. UI 문자열은 [com.veritasbible.app.util.LanguageManager]에
-     * 모여 있지만 리포트는 컨텍스트 의존을 피하기 위해 자체 라벨을 둔다.
+     * 보고서에 적는 말. 제목은 [LanguageManager] 의 `study_export_*` 문구다.
+     *
+     * [KO] 는 처음부터 쓰던 기본 형식이라 종류와 검증 항목을 저장 값 그대로 적는다.
+     * 화면에서 내보낼 때는 [forLanguage] 로 그 언어의 이름까지 풀어 적는다.
      */
-    data class Labels(
-        val passageRange: String,
-        val generatedAt: String,
-        val observationSummary: String,
-        val markupSummary: String,
-        val divisions: String,
-        val characterTags: String,
-        val interpretations: String,
-        val mainTheme: String,
-        val themeChecks: String,
-        val propositions: String,
-        val outline: String,
-        val application: String,
-        val applicationTruth: String,
-        val applicationMirror: String,
-        val applicationAdjust: String,
-        val applicationAction: String,
-        val applicationDue: String,
-        val applicationPracticed: String,
-        val noEntries: String,
-        val divisionSummary: String,
-        val markupNotePrefix: String,
-        val propositionStatusDraft: String,
-        val propositionStatusReviewed: String,
-        val propositionStatusNeedsRevision: String
-    ) {
+    class Labels private constructor(private val language: String, private val named: Boolean) {
+        val isEnglish: Boolean = LanguageManager.isEnglish(language)
+
+        operator fun get(key: String): String = LanguageManager.getTranslation("study_export_$key", language)
+
+        /** 기본 형식에서는 [plain] 을, 화면 언어로 내보낼 때는 그 언어의 말을 쓴다. */
+        fun word(key: String, plain: String): String = if (named) get(key) else plain
+
+        /** 저장 값 [value] 의 이름. [prefix] 는 화면에서 쓰는 문구의 앞머리다. */
+        fun name(prefix: String, value: String): String {
+            if (!named) return value
+            val key = prefix + value
+            return LanguageManager.getTranslation(key, language).takeIf { it != key } ?: value
+        }
+
+        fun status(value: String): String = LanguageManager.getTranslation("proposition_status_$value", language)
+
+        /** 물음은 답할 때의 언어로 저장돼 있으므로 보고서의 언어로 다시 적는다. */
+        fun question(observation: StudyObservation): String =
+            if (named && observation.questionKey in ObservationQuestion.TEMPLATE_KEYS) name("observation_q_", observation.questionKey)
+            else observation.questionText.ifBlank { observation.questionKey }
+
         companion object {
-            val KO = Labels(
-                passageRange = "본문 범위",
-                generatedAt = "생성일",
-                observationSummary = "관찰 요약",
-                markupSummary = "본문 마킹 요약",
-                divisions = "단락 구분",
-                characterTags = "성격 태그",
-                interpretations = "해석 노트",
-                mainTheme = "핵심주제",
-                themeChecks = "핵심주제 검증",
-                propositions = "명제",
-                outline = "개요",
-                application = "적용",
-                applicationTruth = "본문이 보여주는 진리",
-                applicationMirror = "거울 — 내 삶을 비추는 부분",
-                applicationAdjust = "조정해야 할 부분",
-                applicationAction = "실천 계획",
-                applicationDue = "점검일",
-                applicationPracticed = "실천 여부",
-                noEntries = "기록 없음.",
-                divisionSummary = "요약",
-                markupNotePrefix = "메모",
-                propositionStatusDraft = "초안",
-                propositionStatusReviewed = "검토 완료",
-                propositionStatusNeedsRevision = "수정 필요"
-            )
+            val KO = Labels("KO", named = false)
 
-            val EN = Labels(
-                passageRange = "Passage",
-                generatedAt = "Generated at",
-                observationSummary = "Observations",
-                markupSummary = "Markups",
-                divisions = "Divisions",
-                characterTags = "Character tags",
-                interpretations = "Interpretation notes",
-                mainTheme = "Main theme",
-                themeChecks = "Main theme verification",
-                propositions = "Propositions",
-                outline = "Outline",
-                application = "Application",
-                applicationTruth = "Truth from the passage",
-                applicationMirror = "Mirror — what it exposes in me",
-                applicationAdjust = "Adjustment to make",
-                applicationAction = "Action plan",
-                applicationDue = "Check date",
-                applicationPracticed = "Practiced",
-                noEntries = "No entries.",
-                divisionSummary = "summary",
-                markupNotePrefix = "note",
-                propositionStatusDraft = "draft",
-                propositionStatusReviewed = "reviewed",
-                propositionStatusNeedsRevision = "needs revision"
-            )
-
-            fun forLanguage(appLanguage: String): Labels =
-                if (appLanguage.uppercase() == "EN") EN else KO
+            fun forLanguage(appLanguage: String): Labels = Labels(LanguageManager.resolveLanguage(appLanguage), named = true)
         }
     }
 
     fun export(snapshot: StudyReportSnapshot): String = buildString {
         val sess = snapshot.session
         append("# ${sess.title}\n\n")
-        append("- **${labels.passageRange}**: ${formatRange(sess)}\n")
-        append("- **${labels.generatedAt}**: ${formatTimestamp(snapshot.generatedAt)}\n")
+        append("- **${labels["passage"]}**: ${formatRange(sess)}\n")
+        append("- **${labels["generated"]}**: ${formatTimestamp(snapshot.generatedAt)}\n")
         appendLine()
 
         // Observation summary
-        section(labels.observationSummary)
-        if (snapshot.observations.isEmpty()) appendLine("> ${labels.noEntries}").appendLine()
+        section(labels["observations"])
+        if (snapshot.observations.isEmpty()) appendLine("> ${labels["none"]}").appendLine()
         else writeObservations(snapshot.observations)
 
         // Markup summary
-        section(labels.markupSummary)
-        if (snapshot.markups.isEmpty()) appendLine("> ${labels.noEntries}").appendLine()
+        section(labels["markups"])
+        if (snapshot.markups.isEmpty()) appendLine("> ${labels["none"]}").appendLine()
         else writeMarkups(snapshot.markups, snapshot.markupLinks)
 
         // Divisions
-        section(labels.divisions)
-        if (snapshot.divisions.isEmpty()) appendLine("> ${labels.noEntries}").appendLine()
+        section(labels["divisions"])
+        if (snapshot.divisions.isEmpty()) appendLine("> ${labels["none"]}").appendLine()
         else writeDivisions(snapshot.divisions, snapshot.characterTagsByDivision)
 
         // Character tags (session-level summary)
-        section(labels.characterTags)
-        if (snapshot.allCharacterTags.isEmpty()) appendLine("> ${labels.noEntries}").appendLine()
+        section(labels["character_tags"])
+        if (snapshot.allCharacterTags.isEmpty()) appendLine("> ${labels["none"]}").appendLine()
         else writeCharacterTags(snapshot.allCharacterTags)
 
         // Interpretation notes
-        section(labels.interpretations)
-        if (snapshot.interpretations.isEmpty()) appendLine("> ${labels.noEntries}").appendLine()
+        section(labels["interpretations"])
+        if (snapshot.interpretations.isEmpty()) appendLine("> ${labels["none"]}").appendLine()
         else writeInterpretations(snapshot.interpretations)
 
         // Main theme + verification
-        section(labels.mainTheme)
+        section(labels["theme"])
         if (sess.mainTheme.isBlank()) {
-            appendLine("> ${labels.noEntries}")
+            appendLine("> ${labels["none"]}")
         } else {
             appendLine(sess.mainTheme)
         }
@@ -165,22 +104,22 @@ class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
         }
         appendLine()
 
-        section(labels.themeChecks)
-        if (snapshot.themeChecks.isEmpty()) appendLine("> ${labels.noEntries}").appendLine()
+        section(labels["theme_checks"])
+        if (snapshot.themeChecks.isEmpty()) appendLine("> ${labels["none"]}").appendLine()
         else writeThemeChecks(snapshot.themeChecks)
 
         // Propositions
-        section(labels.propositions)
-        if (snapshot.propositions.isEmpty()) appendLine("> ${labels.noEntries}").appendLine()
+        section(labels["propositions"])
+        if (snapshot.propositions.isEmpty()) appendLine("> ${labels["none"]}").appendLine()
         else writePropositions(snapshot.propositions)
 
         // Outline
-        section(labels.outline)
-        if (snapshot.outline.isEmpty()) appendLine("> ${labels.noEntries}").appendLine()
+        section(labels["outline"])
+        if (snapshot.outline.isEmpty()) appendLine("> ${labels["none"]}").appendLine()
         else writeOutline(snapshot.outline)
 
         // Application
-        section(labels.application)
+        section(labels["application"])
         writeApplication(snapshot.application)
     }
 
@@ -193,8 +132,7 @@ class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
         val templates = observations.filter { it.questionKey != ObservationQuestion.FREE }
         val frees = observations.filter { it.questionKey == ObservationQuestion.FREE }
         templates.forEach {
-            val q = it.questionText.ifBlank { it.questionKey }
-            appendLine("- **${escape(q)}** — ${escape(it.answer)}")
+            appendLine("- **${escape(labels.question(it))}** — ${escape(it.answer)}")
         }
         if (frees.isNotEmpty()) {
             if (templates.isNotEmpty()) appendLine()
@@ -207,23 +145,23 @@ class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
         markups: List<StudyMarkup>,
         links: List<StudyMarkupLink>
     ) {
-        markups.groupBy { "${it.chapter}:${it.verse}" }
-            .toSortedMap()
+        markups.sortedWith(compareBy({ it.chapter }, { it.verse }, { it.startOffset }))
+            .groupBy { "${it.chapter}:${it.verse}" }
             .forEach { (ref, list) ->
                 appendLine("- **$ref**")
                 list.forEach { m ->
-                    val memo = m.memo?.takeIf { it.isNotBlank() }?.let { " — ${labels.markupNotePrefix}: ${escape(it)}" } ?: ""
-                    appendLine("  - `${labelForMarkType(m.markType)}` “${escape(m.selectedText)}”$memo")
+                    val memo = m.memo?.takeIf { it.isNotBlank() }?.let { " — ${labels["note"]}: ${escape(it)}" } ?: ""
+                    appendLine("  - `${labels.name("mark_type_", m.markType)}` “${escape(m.selectedText)}”$memo")
                 }
             }
         if (links.isNotEmpty()) {
             appendLine()
-            appendLine("**Links**")
+            appendLine("**${labels.word("links", "Links")}**")
             val byId = markups.associateBy { it.id }
             links.forEach { link ->
                 val from = byId[link.fromMarkupId]?.selectedText ?: "?"
                 val to = byId[link.toMarkupId]?.selectedText ?: "?"
-                appendLine("- `${link.linkType}` ${escape(from)} → ${escape(to)}")
+                appendLine("- `${labels.name("link_type_", link.linkType)}` ${escape(from)} → ${escape(to)}")
             }
         }
         appendLine()
@@ -237,11 +175,11 @@ class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
             val range = "${d.startChapter}:${d.startVerse}~${d.endChapter}:${d.endVerse}"
             appendLine("- **$range — ${escape(d.title)}**")
             if (!d.summary.isNullOrBlank()) {
-                appendLine("  - ${labels.divisionSummary}: ${escape(d.summary)}")
+                appendLine("  - ${labels["summary"]}: ${escape(d.summary)}")
             }
             tagsByDivision[d.id].orEmpty().takeIf { it.isNotEmpty() }?.let { tags ->
-                val joined = tags.joinToString(", ") { it.tag }
-                appendLine("  - tags: $joined")
+                val joined = tags.joinToString(", ") { labels.name("character_tag_", it.tag) }
+                appendLine("  - ${labels.word("tags", "tags")}: $joined")
             }
         }
         appendLine()
@@ -249,19 +187,19 @@ class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
 
     private fun StringBuilder.writeCharacterTags(tags: List<StudyCharacterTag>) {
         tags.groupBy { it.targetType }.forEach { (type, list) ->
-            appendLine("- **$type**: ${list.joinToString(", ") { it.tag }}")
+            appendLine("- **${labels.name("study_export_target_", type)}**: ${list.joinToString(", ") { labels.name("character_tag_", it.tag) }}")
         }
         appendLine()
     }
 
     private fun StringBuilder.writeInterpretations(notes: List<StudyInterpretation>) {
         notes.forEachIndexed { idx, n ->
-            appendLine("### ${idx + 1}. ${escape(n.keyword.ifBlank { "(no keyword)" })}")
-            if (n.plainMeaning.isNotBlank()) appendLine("- **plain meaning**: ${escape(n.plainMeaning)}")
-            if (n.contextualMeaning.isNotBlank()) appendLine("- **contextual meaning**: ${escape(n.contextualMeaning)}")
-            if (n.evidence.isNotBlank()) appendLine("- **evidence**: ${escape(n.evidence)}")
-            if (n.crossRefs.isNotBlank()) appendLine("- **cross refs**: ${escape(n.crossRefs)}")
-            if (n.conclusion.isNotBlank()) appendLine("- **conclusion**: ${escape(n.conclusion)}")
+            appendLine("### ${idx + 1}. ${escape(n.keyword.ifBlank { labels.word("no_keyword", "(no keyword)") })}")
+            if (n.plainMeaning.isNotBlank()) appendLine("- **${labels.word("plain", "plain meaning")}**: ${escape(n.plainMeaning)}")
+            if (n.contextualMeaning.isNotBlank()) appendLine("- **${labels.word("context", "contextual meaning")}**: ${escape(n.contextualMeaning)}")
+            if (n.evidence.isNotBlank()) appendLine("- **${labels.word("evidence", "evidence")}**: ${escape(n.evidence)}")
+            if (n.crossRefs.isNotBlank()) appendLine("- **${labels.word("refs", "cross refs")}**: ${escape(n.crossRefs)}")
+            if (n.conclusion.isNotBlank()) appendLine("- **${labels.word("conclusion", "conclusion")}**: ${escape(n.conclusion)}")
             appendLine()
         }
     }
@@ -269,21 +207,18 @@ class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
     private fun StringBuilder.writeThemeChecks(checks: List<StudyThemeCheck>) {
         checks.forEach { c ->
             val mark = if (c.isChecked) "[x]" else "[ ]"
-            appendLine("- $mark ${c.checkKey}${if (c.note.isNotBlank()) " — ${escape(c.note)}" else ""}")
+            appendLine("- $mark ${labels.name("theme_check_", c.checkKey)}${if (c.note.isNotBlank()) " — ${escape(c.note)}" else ""}")
         }
         appendLine()
     }
 
     private fun StringBuilder.writePropositions(propositions: List<StudyProposition>) {
         propositions.forEach { p ->
-            val status = when (p.reviewStatus) {
-                PropositionStatus.REVIEWED -> labels.propositionStatusReviewed
-                PropositionStatus.NEEDS_REVISION -> labels.propositionStatusNeedsRevision
-                else -> labels.propositionStatusDraft
-            }
+            // 모르는 상태 값은 초안으로 본다.
+            val status = labels.status(p.reviewStatus.takeIf { it in PropositionStatus.ALL } ?: PropositionStatus.DRAFT)
             appendLine("- (${status}) ${escape(p.sentence)}")
             if (p.supportingRefs.isNotBlank()) {
-                appendLine("  - refs: ${escape(p.supportingRefs)}")
+                appendLine("  - ${labels.word("supporting", "refs")}: ${escape(p.supportingRefs)}")
             }
         }
         appendLine()
@@ -297,13 +232,15 @@ class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
 
         fun writeChildren(parentId: String?, indent: Int) {
             byParent[parentId].orEmpty().forEach { node ->
-                val pad = "  ".repeat(indent)
+                // 화면에서는 부모 없이 깊이만 골라 적는다.
+                val depth = maxOf(indent, node.level)
+                val pad = "  ".repeat(depth)
                 val range = node.verseRange?.let { " ($it)" } ?: ""
                 appendLine("$pad- ${escape(node.title)}$range")
                 if (!node.summary.isNullOrBlank()) {
                     appendLine("$pad  - ${escape(node.summary)}")
                 }
-                writeChildren(node.id, indent + 1)
+                writeChildren(node.id, depth + 1)
             }
         }
         writeChildren(null, 0)
@@ -319,33 +256,25 @@ class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
                 application.actionPlan
             ).all { it.isBlank() }
         ) {
-            appendLine("> ${labels.noEntries}")
+            appendLine("> ${labels["none"]}")
             return
         }
         if (application.truthStatement.isNotBlank())
-            appendLine("- **${labels.applicationTruth}**: ${escape(application.truthStatement)}")
+            appendLine("- **${labels["truth"]}**: ${escape(application.truthStatement)}")
         if (application.mirrorStatement.isNotBlank())
-            appendLine("- **${labels.applicationMirror}**: ${escape(application.mirrorStatement)}")
+            appendLine("- **${labels["mirror"]}**: ${escape(application.mirrorStatement)}")
         if (application.adjustmentStatement.isNotBlank())
-            appendLine("- **${labels.applicationAdjust}**: ${escape(application.adjustmentStatement)}")
+            appendLine("- **${labels["adjust"]}**: ${escape(application.adjustmentStatement)}")
         if (application.actionPlan.isNotBlank())
-            appendLine("- **${labels.applicationAction}**: ${escape(application.actionPlan)}")
+            appendLine("- **${labels["action"]}**: ${escape(application.actionPlan)}")
         application.dueDate?.takeIf { it.isNotBlank() }?.let {
-            appendLine("- **${labels.applicationDue}**: $it")
+            appendLine("- **${labels["due"]}**: $it")
         }
-        appendLine("- **${labels.applicationPracticed}**: ${if (application.practiced) "✓" else "—"}")
-    }
-
-    private fun labelForMarkType(type: String): String = when (type) {
-        MarkType.SUBJECT -> "subject"
-        MarkType.VERB -> "verb"
-        MarkType.OBJECT -> "object"
-        MarkType.CONNECTIVE -> "connective"
-        else -> type
+        appendLine("- **${labels["practiced"]}**: ${if (application.practiced) "✓" else "—"}")
     }
 
     private fun formatRange(session: StudySession): String {
-        val start = "${session.book} ${session.startChapter}:${session.startVerse}"
+        val start = "${if (labels.isEnglish) session.bookEn else session.book} ${session.startChapter}:${session.startVerse}"
         val end = when {
             session.startChapter == session.endChapter && session.startVerse == session.endVerse -> ""
             session.startChapter == session.endChapter -> "-${session.endVerse}"

@@ -1,6 +1,6 @@
 # Veritas Bible — Privacy Policy
 
-_Last updated: 2026-05-23_
+_Last updated: 2026-12-31_
 
 Veritas Bible ("the app") is an offline Bible study app published by the developer of the Google Play account `pedaiah85@gmail.com`.
 
@@ -18,10 +18,10 @@ The app does not collect, transmit, sell, share, or store any personal informati
 
 The following data is stored **only on your device** in the app's private storage area, managed by the Android operating system:
 
-- Reading progress (verses, chapters, session duration per day)
+- Reading progress (verses, chapters, which chapters you have read, session duration per day)
 - Reading goals you set
-- Highlights you place on verses
-- Personal study notes you write (encrypted with AES-256 before being written to disk)
+- Highlights you place on verses, and your inductive studies
+- Personal study notes you write (encrypted with AES-256 before being written to disk, using a key built into the app; this is not a password lock, and highlights, reading records and study data are stored unencrypted)
 - App preferences (theme, language)
 
 If you uninstall the app, all of this data is removed by the operating system.
@@ -31,7 +31,7 @@ If you uninstall the app, all of this data is removed by the operating system.
 The app provides an optional "Export Encrypted Backup" feature. When you use it:
 
 - The export payload is encrypted with a password **you** provide before it leaves the app.
-- The encrypted payload is handed off to the system share sheet so you can place it wherever you want (your own email, your own cloud storage, etc.).
+- You choose where the encrypted payload goes: a file you pick, the clipboard, or the system share sheet.
 - We do not receive a copy.
 
 ## Permissions

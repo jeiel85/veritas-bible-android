@@ -1,18 +1,23 @@
 package com.veritasbible.app.ui
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.veritasbible.app.data.AppDatabase
+import com.veritasbible.app.data.BackupFile
 import com.veritasbible.app.data.BibleVerse
 import com.veritasbible.app.data.BookCatalogEntry
 import com.veritasbible.app.data.Note
+import com.veritasbible.app.data.ReadChapters
 import com.veritasbible.app.data.ReaderPreferences
 import com.veritasbible.app.data.ReadingGoal
 import com.veritasbible.app.data.ReadingLog
 import com.veritasbible.app.data.ReadingSessionPolicy
 import com.veritasbible.app.repository.BibleRepository
 import com.veritasbible.app.util.LanguageManager
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -28,6 +33,11 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
     )
     private val prefs = application.getSharedPreferences("veritas_bible_prefs", android.content.Context.MODE_PRIVATE)
     private val readerPrefs = ReaderPreferences(prefs)
+    private val readChapterStore = ReadChapters(prefs)
+
+    /** 다 읽은 장(책 번호 → 장 번호). 창의 유리에 불이 드는 기준. */
+    private val _readChapters = MutableStateFlow(readChapterStore.all())
+    val readChapters: StateFlow<Map<Int, Set<Int>>> = _readChapters.asStateFlow()
 
     // Onboarding status flow
     private val _isOnboardingCompleted = MutableStateFlow(prefs.getBoolean("onboarding_completed", false))
@@ -71,6 +81,10 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
     private val _translationMode = MutableStateFlow(readerPrefs.translationMode)
     val translationMode: StateFlow<String> = _translationMode.asStateFlow()
 
+    /** 단락으로 잇지 않고 절마다 줄을 바꿀지. */
+    private val _verseByVerse = MutableStateFlow(readerPrefs.verseByVerse)
+    val verseByVerse: StateFlow<Boolean> = _verseByVerse.asStateFlow()
+
     // Navigation and Selection State. 마지막으로 읽던 책·장에서 시작한다.
     private val _currentBook = MutableStateFlow(readerPrefs.lastBook)
     val currentBook: StateFlow<String> = _currentBook.asStateFlow()
@@ -95,6 +109,15 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
     private val _bookKoToEn = MutableStateFlow<Map<String, String>>(emptyMap())
     val bookKoToEn: StateFlow<Map<String, String>> = _bookKoToEn.asStateFlow()
 
+    /** 지금 책의 번호. 카탈로그를 읽기 전에는 화면에 떠 있는 절에서 얻고, 둘 다 없으면 0. */
+    val currentBookId: StateFlow<Int> by lazy {
+        combine(_currentBook, _bookCatalog, currentVerses) { book, catalog, verses ->
+            catalog.firstOrNull { it.ko == book }?.bookId
+                ?: verses.firstOrNull()?.takeIf { it.book == book }?.bookId
+                ?: 0
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    }
+
     /** 표시용 책 이름. KO 면 한국어, EN 이면 매핑된 영어(없으면 한국어 fallback). */
     fun displayBook(koBook: String): String {
         if (!LanguageManager.isEnglish(_appLanguage.value)) return koBook
@@ -113,6 +136,10 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
     }.flatMapLatest { (book, chapter) ->
         repository.getVersesByChapter(book, chapter)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** 하이라이트한 절 전부(성경 차례). 노트 화면이 보여 준다. */
+    val highlightedVerses: StateFlow<List<BibleVerse>> = repository.highlightedVerses
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // Active Reading Timer & Performance Log
     private val _currentSessionSeconds = MutableStateFlow(0L)
@@ -183,6 +210,8 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
 
     // Onboarding & Theme Methods
     fun completeOnboarding() {
+        // 처음 쓰는 사람은 앱 언어의 본문 하나로 시작한다. 쓰던 사람은 여기를 지나지 않아 보던 대로 남는다.
+        if (!readerPrefs.hasTranslationMode) setTranslationMode(if (LanguageManager.isEnglish(_appLanguage.value)) "ENGLISH" else "KOREAN")
         prefs.edit().putBoolean("onboarding_completed", true).apply()
         _isOnboardingCompleted.value = true
     }
@@ -202,9 +231,8 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
         _appLanguage.value = lang
     }
 
-    fun changeReaderFontSize(delta: Int) {
-        val next = (_readerFontSize.value + delta)
-            .coerceIn(ReaderPreferences.MIN_FONT_SIZE, ReaderPreferences.MAX_FONT_SIZE)
+    fun setReaderFontSize(points: Int) {
+        val next = points.coerceIn(ReaderPreferences.MIN_FONT_SIZE, ReaderPreferences.MAX_FONT_SIZE)
         readerPrefs.fontSize = next
         _readerFontSize.value = next
     }
@@ -217,6 +245,11 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
     fun setTranslationMode(modeName: String) {
         readerPrefs.translationMode = modeName
         _translationMode.value = modeName
+    }
+
+    fun setVerseByVerse(on: Boolean) {
+        readerPrefs.verseByVerse = on
+        _verseByVerse.value = on
     }
 
     // Initialize bundled Bible into local Room with real progress
@@ -232,23 +265,13 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
                 _downloadStatus.value = text("vm_importing_verses", label)
             }
 
+            refreshBookCatalog()
             restoreLastPosition()
             _downloadProgress.value = 1f
             _downloadStatus.value = text("vm_setup_complete")
             _isBibleDownloaded.value = true
             _isDownloading.value = false
             onComplete()
-        }
-    }
-
-    // Admin reset to re-import bundled scripture
-    fun clearBibleData() {
-        viewModelScope.launch {
-            _isPrepopulating.value = true
-            repository.clearBibleData()
-            _isBibleDownloaded.value = false
-            _isPrepopulating.value = false
-            setOperationsMessage(text("vm_bible_cleared"))
         }
     }
 
@@ -315,6 +338,7 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
         val catalog = repository.getBookCatalog()
         _bookCatalog.value = catalog
         _bookKoToEn.value = catalog.associate { it.ko to it.en }
+        chapterCounts = repository.getChapterCounts()
     }
 
     suspend fun getVerseCount(book: String, chapter: Int): Int = repository.getVerseCount(book, chapter)
@@ -326,17 +350,47 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
         moveTo(_currentBook.value, chapter)
     }
 
+    /** 앞뒤 장으로 넘긴다. 책의 끝에서는 이웃한 책으로 이어진다. 넘길 곳이 없으면 null. */
+    fun neighbour(step: Int): Pair<BookCatalogEntry, Int>? {
+        val catalog = _bookCatalog.value
+        val at = catalog.indexOfFirst { it.ko == _currentBook.value }
+        if (at < 0) return null
+        val next = _currentChapter.value + step
+        val chapters = _availableChapters.value
+        if (next in chapters) return catalog[at] to next
+        val book = catalog.getOrNull(at + if (step > 0) 1 else -1) ?: return null
+        return book to if (step > 0) 1 else (chapterCounts[book.bookId] ?: 1)
+    }
+
+    fun goTo(book: String, chapter: Int) = selectBook(book, chapter)
+
+    private var chapterCounts: Map<Int, Int> = emptyMap()
+
+    /** 창의 유리에 불을 켜거나 끈다. 통계의 읽은 장 수는 머문 시간으로만 오르므로 건드리지 않는다. */
+    fun setChapterRead(bookId: Int, chapter: Int, read: Boolean) {
+        readChapterStore.set(bookId, chapter, read)
+        _readChapters.value = readChapterStore.all()
+    }
+
     fun toggleHighlight(verseId: Int, colorHex: String?) {
         viewModelScope.launch {
             repository.updateVerseHighlight(verseId, _currentBook.value, _currentChapter.value, colorHex)
         }
     }
 
+    private var idleSeconds = 0L
+
+    /** 리더를 만지거나 넘겼을 때. 자리를 비운 시간을 세지 않으려고 쓴다. */
+    fun noteReaderTouched() {
+        idleSeconds = 0L
+    }
+
     // Timer tracking. 리더가 화면에 보이고 본문이 떠 있는 동안에만 1초씩 호출된다.
+    // 켜 둔 채 자리를 비우면(오래 만지지 않으면) 더 세지 않는다.
     fun incrementSessionTime() {
-        if (currentVerses.value.isNotEmpty()) {
-            _currentSessionSeconds.value += 1
-        }
+        if (currentVerses.value.isEmpty()) return
+        idleSeconds += 1
+        if (!ReadingSessionPolicy.isAway(idleSeconds)) _currentSessionSeconds.value += 1
     }
 
     /**
@@ -366,6 +420,7 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
         )
         if (outcome.isEmpty) return
         readerPrefs.recordCredit(today, book, chapter, outcome.creditedTotal)
+        if (outcome.chapters > 0) verses.firstOrNull()?.let { setChapterRead(it.bookId, chapter, true) }
         viewModelScope.launch {
             repository.addReadingLog(outcome.verses, outcome.chapters, outcome.seconds)
         }
@@ -375,8 +430,14 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveNote(verseId: Int, book: String, chapter: Int, verse: Int, textContent: String) {
         viewModelScope.launch {
-            repository.saveNoteWithEncryption(verseId, book, chapter, verse, textContent)
-            setOperationsMessage(text("vm_note_saved"))
+            val saved = try {
+                repository.saveNoteWithEncryption(verseId, book, chapter, verse, textContent)
+                true
+            } catch (e: java.security.GeneralSecurityException) {
+                Log.w("BibleViewModel", "note encryption failed", e)
+                false
+            }
+            setOperationsMessage(text(if (saved) "vm_note_saved" else "vm_note_save_failed"))
         }
     }
 
@@ -408,6 +469,7 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 repository.wipeAllUserData()
                 readerPrefs.clearReadingCredits()
+                _readChapters.value = readChapterStore.all()
                 _currentSessionSeconds.value = 0L
                 setOperationsMessage(text("vm_all_data_wiped"))
             } catch (e: Exception) {
@@ -418,15 +480,29 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------ SOVEREIGN BACKUPS AND SHARES ------------------
 
-    fun exportBackup(password: String, onExported: (String) -> Unit) {
-        viewModelScope.launch {
+    /** 만들어 두고 아직 내보내지 않은 백업. 파일을 고르는 동안 화면이 다시 만들어져도 남는다. */
+    private val _madeBackup = MutableStateFlow("")
+    val madeBackup: StateFlow<String> = _madeBackup.asStateFlow()
+
+    private var making: Job? = null
+
+    /** 만들던 것도 그만둔다. 창을 닫은 뒤에 끝나면 옛 백업이 다음 번에 나타난다. */
+    fun dropMadeBackup() {
+        making?.cancel()
+        _madeBackup.value = ""
+    }
+
+    fun exportBackup(password: String, onDone: () -> Unit = {}) {
+        making = viewModelScope.launch {
             try {
-                val cipherString = repository.exportEncryptedBackup(password)
-                onExported(cipherString)
+                _madeBackup.value = repository.exportEncryptedBackup(password)
                 setOperationsMessage(text("vm_backup_created"))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setOperationsMessage(text("vm_backup_failed", e.localizedMessage ?: e.javaClass.simpleName))
             }
+            onDone()
         }
     }
 
@@ -436,11 +512,46 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
             if (success) {
                 // 복원된 독서 기록과 겹치지 않도록 오늘 인정한 절 수는 새로 센다.
                 readerPrefs.clearReadingCredits()
+                _readChapters.value = readChapterStore.all()
                 setOperationsMessage(text(if (wipeStudyFirst) "vm_restore_done_wiped" else "vm_restore_done"))
                 // 보던 책·장은 그대로 두고 장 목록만 다시 읽는다(예전에는 1장으로 돌아갔다).
                 selectBook(_currentBook.value, _currentChapter.value)
             } else {
                 setOperationsMessage(text("vm_restore_failed"))
+            }
+        }
+    }
+
+    /** 만든 백업을 사용자가 고른 파일에 쓴다. 다 쓴 뒤에만 [onSaved] 를 부르고, 못 쓰면 만든 백업을 그대로 둔다. */
+    fun saveBackupFile(uri: android.net.Uri, onSaved: () -> Unit = {}) {
+        val payload = _madeBackup.value
+        // 파일을 고르는 사이 앱이 정리되면 만든 백업도 사라진다. 빈 파일을 백업으로 믿지 않게 알린다.
+        if (payload.isEmpty()) return setOperationsMessage(text("vm_backup_lost"))
+        viewModelScope.launch {
+            try {
+                BackupFile.write(getApplication<Application>().contentResolver, uri, payload)
+                dropMadeBackup()
+                setOperationsMessage(text("vm_backup_saved"))
+                onSaved()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 파일 앱마다 못 쓰는 까닭을 다른 예외로 알린다(IOException, SecurityException, IllegalArgumentException, UnsupportedOperationException).
+                setOperationsMessage(text("vm_backup_not_saved", e.localizedMessage ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    /** 사용자가 고른 백업 파일의 글을 읽어 [onRead] 로 넘긴다. */
+    fun readBackupFile(uri: android.net.Uri, onRead: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                onRead(BackupFile.read(getApplication<Application>().contentResolver, uri))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("BibleViewModel", "backup file unreadable", e)
+                setOperationsMessage(text("vm_backup_unreadable"))
             }
         }
     }
@@ -452,17 +563,3 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
 
 /** 리더가 스크롤해 보여 줄 절. */
 data class VerseTarget(val book: String, val chapter: Int, val verse: Int)
-
-/**
- * 리더의 LazyColumn 에서 [target] 절이 놓인 항목 위치.
- * 0번 항목은 장 제목이라 절은 1번부터다.
- *
- * @return [verses] 가 아직 그 장의 본문이 아니면 null(본문이 뜰 때까지 기다린다).
- *   그 장인데 해당 절이 없으면 0(장 맨 위).
- */
-fun verseItemIndex(verses: List<BibleVerse>, target: VerseTarget): Int? {
-    val first = verses.firstOrNull() ?: return null
-    if (first.book != target.book || first.chapter != target.chapter) return null
-    val index = verses.indexOfFirst { it.verse == target.verse }
-    return if (index >= 0) index + 1 else 0
-}

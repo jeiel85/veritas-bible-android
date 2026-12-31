@@ -6,12 +6,11 @@
 <title>Veritas Bible — Privacy Policy</title>
 <style>
   :root {
-    --bg: #fffaf0;
-    --fg: #1a1a24;
-    --accent: #1a237e;
-    --muted: #54566f;
-    --card: #ffffff;
-    --border: #e0dccf;
+    --bg: #0b0e19;
+    --fg: #f3eee2;
+    --accent: #e3bc62;
+    --muted: #b9b6ae;
+    --card: #171c2e;
   }
   * { box-sizing: border-box; }
   body {
@@ -19,7 +18,8 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
     background: var(--bg);
     color: var(--fg);
-    line-height: 1.65;
+    line-height: 1.7;
+    word-break: keep-all;
   }
   main {
     max-width: 720px;
@@ -27,18 +27,14 @@
     padding: 48px 24px 96px;
   }
   header {
-    border-bottom: 2px solid var(--accent);
-    padding-bottom: 16px;
-    margin-bottom: 32px;
+    margin-bottom: 40px;
   }
   h1 {
-    color: var(--accent);
     margin: 0 0 8px;
-    font-size: 28px;
+    font-size: 30px;
   }
   .meta { color: var(--muted); font-size: 14px; }
   h2 {
-    color: var(--accent);
     margin-top: 40px;
     font-size: 20px;
   }
@@ -46,7 +42,6 @@
   li { margin-bottom: 6px; }
   code {
     background: var(--card);
-    border: 1px solid var(--border);
     padding: 2px 6px;
     border-radius: 4px;
     font-size: 0.92em;
@@ -55,6 +50,7 @@
     margin: 8px 0 0;
     font-size: 13px;
   }
+  a { color: var(--accent); }
   .lang-switch a { color: var(--accent); text-decoration: none; margin-right: 12px; }
   .lang-switch a:hover { text-decoration: underline; }
   section.lang { display: none; }
@@ -67,7 +63,7 @@
 <main>
   <header>
     <h1>Veritas Bible — Privacy Policy</h1>
-    <div class="meta">Last updated: 2026-05-23 · Developer: pedaiah85@gmail.com</div>
+    <div class="meta">Last updated: 2026-12-31 · Developer: pedaiah85@gmail.com</div>
     <div class="lang-switch">
       <a href="#en">English</a>
       <a href="#ko">한국어</a>
@@ -86,9 +82,9 @@
     <h2>What stays on your device</h2>
     <p>The following data is stored only on your device, in the app's private storage:</p>
     <ul>
-      <li>Reading progress (verses, chapters, daily session duration)</li>
+      <li>Reading progress (verses, chapters, which chapters you have read, daily session duration)</li>
       <li>Reading goals you set</li>
-      <li>Highlights you place on verses</li>
+      <li>Highlights you place on verses, and your inductive studies</li>
       <li>Personal study notes you write — encrypted with AES-256 before being written to disk, using a key built into the app (this is not a password lock; highlights, reading records and study data are stored unencrypted)</li>
       <li>App preferences (theme, language)</li>
     </ul>
@@ -98,7 +94,7 @@
     <p>The app provides an optional "Export Encrypted Backup" feature. When you use it:</p>
     <ul>
       <li>The export payload is encrypted with a password <strong>you</strong> provide before it leaves the app.</li>
-      <li>The encrypted payload is handed off to the system share sheet so you can place it wherever you want (your email, your cloud storage, etc.).</li>
+      <li>You choose where the encrypted payload goes: a file you pick, the clipboard, or the system share sheet.</li>
       <li>We do not receive a copy.</li>
     </ul>
 
@@ -124,9 +120,9 @@
     <h2>기기에만 저장되는 항목</h2>
     <p>아래 데이터는 안드로이드 OS가 관리하는 앱 전용 저장소에 한해 기기 내부에만 저장됩니다.</p>
     <ul>
-      <li>읽은 절·장 수와 일별 세션 시간</li>
+      <li>읽은 절·장 수와 다 읽은 장, 일별 읽은 시간</li>
       <li>사용자가 설정한 독서 목표</li>
-      <li>구절 하이라이트</li>
+      <li>구절 하이라이트와 연구 자료</li>
       <li>개인 묵상 노트 — 앱에 내장된 키로 AES-256 암호화된 뒤 디스크에 기록(비밀번호 잠금은 아니며, 하이라이트·읽기 기록·연구 자료는 암호화하지 않습니다)</li>
       <li>앱 환경설정(테마, 언어)</li>
     </ul>
@@ -136,7 +132,7 @@
     <p>앱에는 선택적으로 "암호화 백업 내보내기" 기능이 있습니다.</p>
     <ul>
       <li>내보낼 데이터는 <strong>사용자가 입력한 비밀번호</strong>로 앱 안에서 암호화된 뒤에야 외부로 나갑니다.</li>
-      <li>암호화된 페이로드는 시스템 공유 시트로 전달되어, 사용자가 원하는 위치(이메일·클라우드 등)에 저장합니다.</li>
+      <li>암호화된 백업은 사용자가 고른 파일, 클립보드, 시스템 공유 시트 가운데 사용자가 고른 곳으로만 나갑니다.</li>
       <li>개발자는 어떤 사본도 수신하지 않습니다.</li>
     </ul>
 

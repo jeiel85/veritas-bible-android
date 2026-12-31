@@ -1,812 +1,286 @@
 package com.veritasbible.app.ui.screens
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.veritasbible.app.BuildConfig
+import com.veritasbible.app.data.BackupFile
+import com.veritasbible.app.repository.BibleRepository
 import com.veritasbible.app.ui.BibleViewModel
+import com.veritasbible.app.ui.chapel.*
 import com.veritasbible.app.ui.tr
-import kotlinx.coroutines.delay
+import com.veritasbible.app.ui.trf
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** 설정: 화면, 백업, 지우기, 앱 정보. */
 @Composable
-fun SettingsScreen(
-    viewModel: BibleViewModel,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
-    val operationsMessage by viewModel.operationsMessage.collectAsState()
-    val isBibleDownloaded by viewModel.isBibleDownloaded.collectAsState()
-    val themeMode by viewModel.themeMode.collectAsState()
-    val appLanguage by viewModel.appLanguage.collectAsState()
-    val isDownloading by viewModel.isDownloading.collectAsState()
-    val downloadProgress by viewModel.downloadProgress.collectAsState()
-    val downloadStatus by viewModel.downloadStatus.collectAsState()
+fun SettingsScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
+    val chapel = LocalChapel.current
+    val accent = MaterialTheme.colorScheme.primary
+    val theme by viewModel.themeMode.collectAsState()
+    val language by viewModel.appLanguage.collectAsState()
+    val installed by viewModel.isBibleDownloaded.collectAsState()
+    val loading by viewModel.isDownloading.collectAsState()
+    val progress by viewModel.downloadProgress.collectAsState()
+    var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
+    // 파일을 고르고 돌아올 때 창이 닫혀 있어도 결과를 받도록 화면에 둔다.
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupFile.MIME)) { uri ->
+        // 쓰지 못하면 창을 열어 두어 다른 자리에 다시 저장할 수 있게 한다.
+        if (uri != null) viewModel.saveBackupFile(uri) { dialog = null }
+    }
 
-    // Backup dialog states
-    var showExportDialog by remember { mutableStateOf(false) }
-    var showImportDialog by remember { mutableStateOf(false) }
-    var showClearDialog by remember { mutableStateOf(false) }
-    var showPurgeBibleDialog by remember { mutableStateOf(false) }
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+            Spacer(Modifier.height(18.dp))
+            RoomTitle(tr("settings_title"))
 
-    var passwordInput by remember { mutableStateOf("") }
-    var generatedBackupString by remember { mutableStateOf("") }
-    var importPayloadInput by remember { mutableStateOf("") }
-    var wipeStudyOnImport by remember { mutableStateOf(false) }
+            Part(tr("settings_theme_section"), tr("settings_theme_note"))
+            Choice(listOf("SYSTEM" to tr("theme_system"), "LIGHT" to tr("theme_light"), "DARK" to tr("theme_dark")), theme, accent, "theme") { viewModel.setThemeMode(it) }
 
-    // 버튼 콜백(컴포저블 밖)에서 쓰는 안내 문구
-    val msgPasswordRequired = tr("backup_msg_password_required")
-    val msgBackupCopied = tr("backup_msg_copied")
-    val msgImportFieldsRequired = tr("backup_msg_import_fields_required")
+            Part(tr("language_section"), null)
+            Choice(listOf("SYSTEM" to tr("lang_system"), "KO" to tr("lang_ko"), "EN" to tr("lang_en")), language, accent, "lang") { viewModel.setAppLanguage(it) }
 
-    // Floating Snackbar trigger on message
-    LaunchedEffect(operationsMessage) {
-        operationsMessage?.let {
-            delay(3000)
-            viewModel.setOperationsMessage(null)
+            Part(tr("settings_backup_section"), tr("settings_backup_desc"))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StoneButton(tr("settings_export_btn"), accent, true, Modifier.weight(1f).testTag("export_backup_trigger")) { dialog = SettingsDialog.EXPORT }
+                StoneButton(tr("settings_import_btn"), accent, false, Modifier.weight(1f).testTag("import_backup_trigger")) { dialog = SettingsDialog.IMPORT }
+            }
+
+            if (!installed || loading) {
+                Part(tr("settings_data_section"), tr("settings_data_desc_not_loaded"))
+                if (loading) GlassProgress(progress, trf("first_loading", (progress * 100).toInt()))
+                else StoneButton(tr("settings_data_download_btn"), accent, true, Modifier.fillMaxWidth().testTag("download_bible_settings_button")) { viewModel.downloadBibleData() }
+            }
+
+            Part(tr("settings_privacy_title"), tr("settings_privacy_desc"))
+
+            Part(tr("settings_wipe_title"), tr("settings_wipe_desc"))
+            StoneButton(tr("settings_wipe_btn"), accent, false, Modifier.testTag("wipe_data_trigger")) { dialog = SettingsDialog.WIPE }
+
+            Spacer(Modifier.height(44.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Veritas Bible", style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = chapel.ink))
+                    Text(BuildConfig.VERSION_NAME, style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft))
+                }
+                TextButton(onClick = { dialog = SettingsDialog.LICENSES }, modifier = Modifier.testTag("licenses_button")) { Text(tr("settings_licenses")) }
+            }
+            Spacer(Modifier.height(36.dp))
         }
     }
 
-    Scaffold(
-        topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Text(
-                    text = com.veritasbible.app.util.LanguageManager.getTranslation("settings_title", appLanguage),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+    when (dialog) {
+        SettingsDialog.EXPORT -> ExportDialog(viewModel, onSave = { save.launch("veritas-bible-${BibleRepository.todayString()}.txt") }) {
+            viewModel.dropMadeBackup()
+            dialog = null
+        }
+        SettingsDialog.IMPORT -> ImportDialog(viewModel) { dialog = null }
+        SettingsDialog.LICENSES -> LicensesDialog { dialog = null }
+        SettingsDialog.WIPE -> AlertDialog(
+            onDismissRequest = { dialog = null }, containerColor = chapel.raised,
+            title = { Text(tr("wipe_confirm_title"), style = MaterialTheme.typography.titleLarge) },
+            text = { Text(tr("wipe_confirm_desc"), style = MaterialTheme.typography.bodyLarge) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.wipeAllUserData(); dialog = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.testTag("confirm_wipe_button")) { Text(tr("wipe_confirm_btn")) }
+            },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(tr("common_cancel")) } }
+        )
+        null -> Unit
+    }
+}
+
+private enum class SettingsDialog { EXPORT, IMPORT, WIPE, LICENSES }
+
+@Composable
+private fun Part(title: String, note: String?) {
+    Spacer(Modifier.height(38.dp))
+    SectionLabel(title, Modifier.padding(bottom = 0.dp))
+    if (note != null) Text(note, Modifier.padding(bottom = 14.dp), style = WholeWords.copy(fontFamily = Ui, fontSize = 14.sp, lineHeight = 23.sp, color = LocalChapel.current.soft))
+}
+
+@Composable
+private fun ExportDialog(viewModel: BibleViewModel, onSave: () -> Unit, onDismiss: () -> Unit) {
+    val chapel = LocalChapel.current
+    val context = LocalContext.current
+    var password by remember { mutableStateOf("") }
+    val payload by viewModel.madeBackup.collectAsState()
+    val message by viewModel.operationsMessage.collectAsState()
+    var working by remember { mutableStateOf(false) }
+    val copied = tr("backup_msg_copied")
+    val tooLarge = tr("backup_msg_too_large")
+    val chooser = tr("backup_share_btn")
+    val noPicker = tr("backup_no_picker")
+    AlertDialog(
+        onDismissRequest = onDismiss, modifier = Modifier.aboveKeyboard(), properties = TypingDialog, containerColor = chapel.raised,
+        title = { Text(tr("backup_export_title"), style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr(if (payload.isEmpty()) "backup_export_desc" else "backup_export_ready"), style = MaterialTheme.typography.bodyMedium)
+                if (payload.isEmpty()) PasswordField(password, { password = it }, tr("backup_password_label"), "backup_password_field")
+                else {
+                    StoneButton(tr("backup_save_file"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("save_backup_button")) {
+                        try {
+                            onSave()
+                        } catch (_: ActivityNotFoundException) {
+                            viewModel.setOperationsMessage(noPicker)
+                        }
+                    }
+                    StoneButton(tr("reader_copy_btn"), MaterialTheme.colorScheme.primary, false, Modifier.fillMaxWidth().testTag("copy_backup_button")) {
+                        // 클립보드와 공유는 한 번에 넘길 수 있는 크기가 정해져 있어, 넘치면 앱이 꺼진다.
+                        if (payload.length > MAX_INLINE) viewModel.setOperationsMessage(tooLarge)
+                        else {
+                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Veritas Bible", payload))
+                            viewModel.setOperationsMessage(copied)
+                            onDismiss()
+                        }
+                    }
+                    StoneButton(tr("backup_share_btn"), MaterialTheme.colorScheme.primary, false, Modifier.fillMaxWidth().testTag("share_backup_button")) {
+                        if (payload.length > MAX_INLINE) viewModel.setOperationsMessage(tooLarge)
+                        else {
+                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, payload) }, chooser))
+                            onDismiss()
+                        }
+                    }
+                }
+                // 화면 아래의 알림은 이 창에 가린다.
+                message?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("backup_message"), style = MaterialTheme.typography.bodyMedium, color = chapel.ink) }
             }
         },
-        containerColor = MaterialTheme.colorScheme.background,
-        modifier = modifier.fillMaxSize()
-    ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Safety Title card segment
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.VerifiedUser,
-                                contentDescription = "Security Guard",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(48.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = tr("settings_privacy_title"),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = tr("settings_privacy_desc"),
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
+        confirmButton = {
+            if (payload.isEmpty()) TextButton(
+                onClick = {
+                    working = true
+                    viewModel.exportBackup(password.trim()) { working = false }
+                },
+                enabled = password.isNotBlank() && !working, modifier = Modifier.testTag("generate_backup_button")
+            ) { Text(tr(if (working) "backup_working" else "backup_create_btn")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("common_close")) } }
+    )
+}
 
-                // Backup section header
-                item {
-                    Text(
-                        text = com.veritasbible.app.util.LanguageManager.getTranslation("settings_backup_section", appLanguage),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp)
-                    )
-                }
-
-                // Option: Export card
-                item {
-                    OptionButtonRow(
-                        title = com.veritasbible.app.util.LanguageManager.getTranslation("settings_export_btn", appLanguage),
-                        desc = tr("settings_export_desc"),
-                        icon = Icons.Filled.CloudUpload,
-                        onClick = {
-                            passwordInput = ""
-                            generatedBackupString = ""
-                            showExportDialog = true
-                        },
-                        tag = "export_backup_trigger"
-                    )
-                }
-
-                // Option: Import card
-                item {
-                    OptionButtonRow(
-                        title = com.veritasbible.app.util.LanguageManager.getTranslation("settings_import_btn", appLanguage),
-                        desc = tr("settings_import_desc"),
-                        icon = Icons.Filled.CloudDownload,
-                        onClick = {
-                            passwordInput = ""
-                            importPayloadInput = ""
-                            showImportDialog = true
-                        },
-                        tag = "import_backup_trigger"
-                    )
-                }
-
-                // Theme Customization Segment
-                item {
-                    Text(
-                        text = com.veritasbible.app.util.LanguageManager.getTranslation("settings_theme_section", appLanguage),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp)
-                    )
-                }
-
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ThemeChip(
-                                    label = com.veritasbible.app.util.LanguageManager.getTranslation("theme_system", appLanguage),
-                                    selected = themeMode == "SYSTEM",
-                                    onClick = { viewModel.setThemeMode("SYSTEM") },
-                                    modifier = Modifier.weight(1f).testTag("theme_system_chip")
-                                )
-                                ThemeChip(
-                                    label = com.veritasbible.app.util.LanguageManager.getTranslation("theme_light", appLanguage),
-                                    selected = themeMode == "LIGHT",
-                                    onClick = { viewModel.setThemeMode("LIGHT") },
-                                    modifier = Modifier.weight(1f).testTag("theme_light_chip")
-                                )
-                                ThemeChip(
-                                    label = com.veritasbible.app.util.LanguageManager.getTranslation("theme_dark", appLanguage),
-                                    selected = themeMode == "DARK",
-                                    onClick = { viewModel.setThemeMode("DARK") },
-                                    modifier = Modifier.weight(1f).testTag("theme_dark_chip")
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Language Selection Segment
-                item {
-                    Text(
-                        text = com.veritasbible.app.util.LanguageManager.getTranslation("language_section", appLanguage),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp)
-                    )
-                }
-
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ThemeChip(
-                                    label = com.veritasbible.app.util.LanguageManager.getTranslation("lang_system", appLanguage),
-                                    selected = appLanguage == "SYSTEM",
-                                    onClick = { viewModel.setAppLanguage("SYSTEM") },
-                                    modifier = Modifier.weight(1.2f).testTag("lang_system_chip")
-                                )
-                                ThemeChip(
-                                    label = com.veritasbible.app.util.LanguageManager.getTranslation("lang_ko", appLanguage),
-                                    selected = appLanguage == "KO",
-                                    onClick = { viewModel.setAppLanguage("KO") },
-                                    modifier = Modifier.weight(0.9f).testTag("lang_ko_chip")
-                                )
-                                ThemeChip(
-                                    label = com.veritasbible.app.util.LanguageManager.getTranslation("lang_en", appLanguage),
-                                    selected = appLanguage == "EN",
-                                    onClick = { viewModel.setAppLanguage("EN") },
-                                    modifier = Modifier.weight(0.9f).testTag("lang_en_chip")
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Bible Data Download section header
-                item {
-                    Text(
-                        text = com.veritasbible.app.util.LanguageManager.getTranslation("settings_data_section", appLanguage),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp)
-                    )
-                }
-
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isBibleDownloaded) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
-                                        contentDescription = "Bible data status",
-                                        tint = if (isBibleDownloaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = com.veritasbible.app.util.LanguageManager.getTranslation(if (isBibleDownloaded) "settings_data_loaded" else "settings_data_not_loaded", appLanguage),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = com.veritasbible.app.util.LanguageManager.getTranslation(if (isBibleDownloaded) "settings_data_desc_loaded" else "settings_data_desc_not_loaded", appLanguage),
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                if (!isBibleDownloaded && !isDownloading) {
-                                    Button(
-                                        onClick = { viewModel.downloadBibleData() },
-                                        shape = RoundedCornerShape(8.dp),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        modifier = Modifier.testTag("download_bible_settings_button")
-                                    ) {
-                                        Text(
-                                            text = com.veritasbible.app.util.LanguageManager.getTranslation("settings_data_download_btn", appLanguage),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                } else if (isBibleDownloaded && !isDownloading) {
-                                    OutlinedButton(
-                                        onClick = { showPurgeBibleDialog = true },
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            contentColor = MaterialTheme.colorScheme.error
-                                        ),
-                                        modifier = Modifier.testTag("wipe_bible_settings_button"),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
-                                    ) {
-                                        Text(
-                                            text = com.veritasbible.app.util.LanguageManager.getTranslation("settings_data_wipe_btn", appLanguage),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (isDownloading) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = downloadStatus,
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = String.format("%.0f%%", downloadProgress * 100),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    LinearProgressIndicator(
-                                        progress = { downloadProgress },
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .background(Color.Transparent, shape = RoundedCornerShape(3.dp))
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Management section header
-                item {
-                    Text(
-                        text = tr("settings_wipe_section"),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 4.dp, top = 12.dp)
-                    )
-                }
-
-                // Option: Wipe local data
-                item {
-                    OptionButtonRow(
-                        title = tr("settings_wipe_title"),
-                        desc = tr("settings_wipe_desc"),
-                        icon = Icons.Filled.DeleteForever,
-                        iconColor = MaterialTheme.colorScheme.error,
-                        onClick = {
-                            showClearDialog = true
-                        },
-                        tag = "wipe_data_trigger"
-                    )
-                }
-
-                // App version specs
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "Veritas Bible v${BuildConfig.VERSION_NAME}",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = tr("settings_offline_tagline"),
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                            )
-                        }
-                    }
-                }
+/** 가려 적는 비밀번호. 되찾을 길이 없는 비밀번호라 적은 것을 눈으로 확인할 수 있게 한다. */
+@Composable
+private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, tag: String) {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    OutlinedTextField(
+        value, onChange, label = { Text(label) }, singleLine = true,
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        // 보일 때는 보통 자판을 띄운다. 비밀번호 자판에서는 한글이 막히는 기기가 있다. 자동 고침이 비밀번호를 바꾸지 않게 한다.
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = if (shown) KeyboardType.Text else KeyboardType.Password),
+        trailingIcon = {
+            IconButton({ shown = !shown }, Modifier.testTag("${tag}_eye")) {
+                Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, tr(if (shown) "password_hide" else "password_show"))
             }
+        },
+        modifier = Modifier.fillMaxWidth().testTag(tag)
+    )
+}
 
-            // Centralized Operations Toast Notification
-            operationsMessage?.let { msg ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseOnSurface),
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = CardDefaults.cardElevation(4.dp),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 90.dp, start = 24.dp, end = 24.dp)
-                        .fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Security,
-                            contentDescription = "Alert Alert",
-                            tint = MaterialTheme.colorScheme.inversePrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = msg,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.inverseSurface,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-        }
+/** 클립보드·공유로 넘길 백업의 최대 길이. 바인더 한도(1MB, 글자당 2바이트)보다 넉넉히 작게 둔다. */
+private const val MAX_INLINE = 200_000
+
+@Composable
+private fun ImportDialog(viewModel: BibleViewModel, onDismiss: () -> Unit) {
+    val chapel = LocalChapel.current
+    var pasted by remember { mutableStateOf("") }
+    var fromFile by remember { mutableStateOf<String?>(null) }
+    var password by remember { mutableStateOf("") }
+    var wipeStudy by rememberSaveable { mutableStateOf(false) }
+    val payload = fromFile ?: pasted.trim()
+    val noPicker = tr("backup_no_picker")
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.readBackupFile(uri) { fromFile = it }
     }
-
-    // ------------------- POPUP PORTALS -------------------
-
-    // 1. Export back dialog
-    if (showExportDialog) {
-        AlertDialog(
-            onDismissRequest = { showExportDialog = false },
-            title = { Text(tr("backup_export_title"), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = tr("backup_export_desc"),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    OutlinedTextField(
-                        value = passwordInput,
-                        onValueChange = { passwordInput = it },
-                        label = { Text(tr("backup_password_label")) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("backup_password_field"),
-                        shape = RoundedCornerShape(10.dp)
-                    )
-
-                    if (generatedBackupString.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = tr("backup_export_ready"),
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        OutlinedTextField(
-                            value = generatedBackupString,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(tr("backup_cipher_label")) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(100.dp)
-                                .testTag("cipher_text_box"),
-                            textStyle = LocalTextStyle.current.copy(fontSize = 11.sp),
-                            shape = RoundedCornerShape(10.dp)
-                        )
+    AlertDialog(
+        onDismissRequest = onDismiss, modifier = Modifier.aboveKeyboard(), properties = TypingDialog, containerColor = chapel.raised,
+        title = { Text(tr("backup_import_title"), style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("backup_import_desc"), style = MaterialTheme.typography.bodyMedium)
+                StoneButton(tr(if (fromFile == null) "backup_open_file" else "backup_file_ready"), MaterialTheme.colorScheme.primary, fromFile == null, Modifier.fillMaxWidth().testTag("open_backup_button")) {
+                    // 파일 앱마다 백업 파일의 종류를 다르게 알려 와서 종류를 가리지 않는다.
+                    try {
+                        file.launch(arrayOf("*/*"))
+                    } catch (_: ActivityNotFoundException) {
+                        viewModel.setOperationsMessage(noPicker)
                     }
                 }
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (generatedBackupString.isEmpty()) {
-                        Button(
-                            onClick = {
-                                if (passwordInput.trim().isNotEmpty()) {
-                                    viewModel.exportBackup(passwordInput.trim()) { cipherText ->
-                                        generatedBackupString = cipherText
-                                    }
-                                } else {
-                                    viewModel.setOperationsMessage(msgPasswordRequired)
-                                }
-                            },
-                            modifier = Modifier.testTag("generate_backup_button")
-                        ) {
-                            Text(tr("backup_create_btn"))
-                        }
-                    } else {
-                        // Action: clipboard copy
-                        OutlinedButton(
-                            onClick = {
-                                clipboardManager.setText(AnnotatedString(generatedBackupString))
-                                viewModel.setOperationsMessage(msgBackupCopied)
-                                showExportDialog = false
-                            },
-                            modifier = Modifier.testTag("copy_backup_button")
-                        ) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(tr("reader_copy_btn"))
-                        }
-
-                        // Action: Android intent share
-                        Button(
-                            onClick = {
-                                val shareIntent = Intent().apply {
-                                    action = Intent.ACTION_SEND
-                                    putExtra(Intent.EXTRA_TEXT, generatedBackupString)
-                                    type = "text/plain"
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, "Veritas Backup Share"))
-                                showExportDialog = false
-                            },
-                            modifier = Modifier.testTag("share_backup_button")
-                        ) {
-                            Icon(Icons.Filled.Share, contentDescription = "Share")
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(tr("backup_share_btn"))
-                        }
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExportDialog = false }) {
-                    Text(tr("common_close"))
-                }
-            }
-        )
-    }
-
-    // 2. Import back dialog
-    if (showImportDialog) {
-        AlertDialog(
-            onDismissRequest = { showImportDialog = false },
-            title = { Text(tr("backup_import_title"), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = tr("backup_import_desc"),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    OutlinedTextField(
-                        value = importPayloadInput,
-                        onValueChange = { importPayloadInput = it },
-                        label = { Text(tr("backup_import_payload_label")) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(100.dp)
-                            .testTag("import_payload_field"),
-                        shape = RoundedCornerShape(10.dp)
-                    )
-
-                    OutlinedTextField(
-                        value = passwordInput,
-                        onValueChange = { passwordInput = it },
-                        label = { Text(tr("backup_import_password_label")) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("import_password_field"),
-                        shape = RoundedCornerShape(10.dp)
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Switch(
-                            checked = wipeStudyOnImport,
-                            onCheckedChange = { wipeStudyOnImport = it },
-                            modifier = Modifier.testTag("import_wipe_study_switch")
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = tr("backup_import_wipe_study"),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = tr(if (wipeStudyOnImport) "backup_import_wipe_study_on" else "backup_import_wipe_study_off"),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (importPayloadInput.trim().isNotEmpty() && passwordInput.trim().isNotEmpty()) {
-                            viewModel.importBackup(
-                                encryptedData = importPayloadInput.trim(),
-                                password = passwordInput.trim(),
-                                wipeStudyFirst = wipeStudyOnImport
-                            )
-                            showImportDialog = false
-                        } else {
-                            viewModel.setOperationsMessage(msgImportFieldsRequired)
-                        }
-                    },
-                    modifier = Modifier.testTag("confirm_import_button")
-                ) {
-                    Text(tr("backup_import_btn"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showImportDialog = false }) {
-                    Text(tr("common_close"))
-                }
-            }
-        )
-    }
-
-    // 3. Wipe dialog
-    if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            title = { Text(tr("wipe_confirm_title"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) },
-            text = {
-                Text(
-                    text = tr("wipe_confirm_desc"),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (fromFile == null) OutlinedTextField(
+                    pasted, { pasted = it }, label = { Text(tr("backup_import_payload_label")) }, maxLines = 3,
+                    textStyle = TextStyle(fontFamily = Ui, fontSize = 13.sp), modifier = Modifier.fillMaxWidth().testTag("import_payload_field")
                 )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.wipeAllUserData()
-                        showClearDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.testTag("confirm_wipe_button")
+                PasswordField(password, { password = it }, tr("backup_import_password_label"), "import_password_field")
+                Row(
+                    Modifier.fillMaxWidth().toggleable(wipeStudy, role = Role.Switch) { wipeStudy = it }.testTag("import_wipe_study_switch"),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(tr("wipe_confirm_btn"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
-                    Text(tr("common_cancel"))
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(tr("backup_import_wipe_study"), style = MaterialTheme.typography.labelLarge, color = chapel.ink)
+                        Text(tr(if (wipeStudy) "backup_import_wipe_study_on" else "backup_import_wipe_study_off"), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = wipeStudy, onCheckedChange = null)
                 }
             }
-        )
-    }
-
-    // 4. 성경 자료 파기 확인. 하이라이트가 함께 사라지므로 확인 없이 지우지 않는다.
-    if (showPurgeBibleDialog) {
-        AlertDialog(
-            onDismissRequest = { showPurgeBibleDialog = false },
-            title = { Text(tr("purge_bible_confirm_title"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) },
-            text = {
-                Text(
-                    text = tr("purge_bible_confirm_desc"),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.clearBibleData()
-                        showPurgeBibleDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.testTag("confirm_purge_bible_button")
-                ) {
-                    Text(tr("settings_data_wipe_btn"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPurgeBibleDialog = false }) {
-                    Text(tr("common_cancel"))
-                }
-            }
-        )
-    }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { viewModel.importBackup(payload, password.trim(), wipeStudy); onDismiss() },
+                enabled = payload.isNotEmpty() && password.isNotBlank(), modifier = Modifier.testTag("confirm_import_button")
+            ) { Text(tr("backup_import_btn")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("common_close")) } }
+    )
 }
 
 @Composable
-fun OptionButtonRow(
-    title: String,
-    desc: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    iconColor: Color = MaterialTheme.colorScheme.primary,
-    onClick: () -> Unit,
-    tag: String
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
-            .testTag(tag)
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                color = iconColor.copy(alpha = 0.1f),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(imageVector = icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
-                }
-            }
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(text = desc, fontSize = 11.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            Icon(
-                imageVector = Icons.Filled.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.size(20.dp)
-            )
-        }
+private fun LicensesDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val text = remember {
+        listOf("NotoSerifKR-OFL.txt", "Pretendard-OFL.txt").joinToString("\n\n\n") { name -> context.assets.open("licenses/$name").bufferedReader().use { it.readText() } }
     }
-}
-
-@Composable
-fun ThemeChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.height(40.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = LocalChapel.current.raised,
+        title = { Text(tr("settings_licenses"), style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text(tr("settings_licenses_desc"), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(14.dp))
+                Text(text, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("common_close")) } }
+    )
 }

@@ -10,6 +10,8 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
+import android.util.Log
+import com.veritasbible.app.util.LanguageManager
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -28,7 +30,8 @@ import java.io.FileOutputStream
 class StudyPrintAdapter(
     private val context: Context,
     private val markdown: String,
-    private val jobName: String
+    private val jobName: String,
+    private val language: String = "SYSTEM"
 ) : PrintDocumentAdapter() {
 
     private var pdfFile: File? = null
@@ -49,7 +52,8 @@ class StudyPrintAdapter(
         try {
             pdfFile = exporter.writeToCache(context, markdown, jobName)
         } catch (e: Exception) {
-            callback.onLayoutFailed(e.localizedMessage ?: "PDF generation failed")
+            Log.w(TAG, "print layout failed", e)
+            callback.onLayoutFailed(failed())
             return
         }
 
@@ -68,7 +72,8 @@ class StudyPrintAdapter(
     ) {
         val src = pdfFile
         if (src == null || !src.exists()) {
-            callback.onWriteFailed("PDF file not ready")
+            Log.w(TAG, "print file is missing")
+            callback.onWriteFailed(failed())
             return
         }
         try {
@@ -79,33 +84,40 @@ class StudyPrintAdapter(
             }
             callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
         } catch (e: Exception) {
-            callback.onWriteFailed(e.localizedMessage ?: "PDF write failed")
+            Log.w(TAG, "print write failed", e)
+            callback.onWriteFailed(failed())
         }
     }
+
+    /** 인쇄 화면에 그대로 보이는 말이라 화면 언어로 적는다. */
+    private fun failed(): String = LanguageManager.getTranslation("study_report_print_failed", language)
 
     private fun sanitize(name: String): String =
         name.replace(Regex("[^A-Za-z0-9가-힣_-]"), "_").take(40).ifBlank { "study_report" }
 
     companion object {
+        private const val TAG = "StudyPrintAdapter"
+
         /**
          * 시스템 인쇄 시트를 띄운다. PDF 저장·다른 프린터·HP·Brother 등
          * 시스템에 설치된 모든 print service 가 자동 노출된다.
          */
-        fun startPrintJob(context: Context, markdown: String, jobName: String) {
-            val pm = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
+        fun startPrintJob(context: Context, markdown: String, jobName: String, language: String = "SYSTEM") {
+            // 인쇄 기능이 없는 기기에서는 조용히 넘어가지 않고 부른 쪽에 알린다.
+            val pm = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: error("print service unavailable")
             val attrs = PrintAttributes.Builder()
                 .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                 .setResolution(PrintAttributes.Resolution("res", "veritas", 300, 300))
                 .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                 .build()
-            pm.print(jobName, StudyPrintAdapter(context, markdown, jobName), attrs)
+            pm.print(jobName, StudyPrintAdapter(context, markdown, jobName, language), attrs)
         }
     }
 }
 
 /** ReportPanel 등 외부에서 호출하기 좋은 헬퍼. */
-fun startStudyPrintJob(context: Context, markdown: String, jobName: String) {
-    StudyPrintAdapter.startPrintJob(context, markdown, jobName)
+fun startStudyPrintJob(context: Context, markdown: String, jobName: String, language: String = "SYSTEM") {
+    StudyPrintAdapter.startPrintJob(context, markdown, jobName, language)
 }
 
 /** 출력용 Intent — 일부 ROM 에서 print 메뉴가 막혀 있을 경우 fallback. */

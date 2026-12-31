@@ -37,6 +37,17 @@ class BibleRepository(
         bibleDao.getBookCatalog()
     }
 
+    suspend fun getChapterCounts(): Map<Int, Int> = withContext(Dispatchers.IO) {
+        bibleDao.getChapterCounts().associate { it.bookId to it.chapters }
+    }
+
+    val highlightedVerses: Flow<List<BibleVerse>> = bibleDao.getHighlightedVersesFlow().flowOn(Dispatchers.IO)
+
+    /** 다 읽은 장. DB 가 아니라 설정에 두며, 백업과 "모두 삭제"가 함께 다룬다. */
+    internal val readChapters by lazy {
+        ReadChapters(appContext.getSharedPreferences("veritas_bible_prefs", Context.MODE_PRIVATE))
+    }
+
     suspend fun getVerseCount(book: String, chapter: Int): Int = withContext(Dispatchers.IO) {
         bibleDao.getVerseCount(book, chapter) ?: 0
     }
@@ -58,10 +69,6 @@ class BibleRepository(
         withContext(Dispatchers.IO) {
             BibleDataPrepopulator.prepopulateIfEmpty(appContext, bibleDao, onProgress)
         }
-
-    suspend fun clearBibleData() = withContext(Dispatchers.IO) {
-        bibleDao.deleteAllVerses()
-    }
 
     suspend fun prepopulateBible(onProgress: suspend (Float, String) -> Unit = { _, _ -> }) =
         withContext(Dispatchers.IO) {
@@ -172,13 +179,14 @@ class BibleRepository(
                 )
             )
         }
+        readChapters.clear()
     }
 
     // ------------------ SOVEREIGN DATA EXPORT / IMPORT BACKUPS ------------------
 
     /**
      * Packages notes, highlights, goal progress, and statistics logs into a JSON
-     * payload and AES-encrypts the entire payload using the user's custom backup password.
+     * payload and encrypts the entire payload using the user's custom backup password ([BackupCipher]).
      */
     suspend fun exportEncryptedBackup(password: String): String = withContext(Dispatchers.IO) {
         val backupObj = JSONObject()
@@ -239,9 +247,10 @@ class BibleRepository(
         backupObj.put("study", StudyBackup.exportTo(database))
         backupObj.put("appSchemaVersion", AppDatabase.LATEST_VERSION)
 
-        // Encrypt the complete package using user-defined backup password
-        val jsonPayload = backupObj.toString()
-        CryptoUtils.encrypt(jsonPayload, password)
+        // 6. 다 읽은 장
+        backupObj.put("readChapters", readChapters.toJson())
+
+        BackupCipher.seal(backupObj.toString(), password)
     }
 
     /**
@@ -254,10 +263,9 @@ class BibleRepository(
         wipeStudyFirst: Boolean = false
     ): Boolean = withContext(Dispatchers.IO) {
         try {
-            val decryptedPayload = CryptoUtils.decrypt(encryptedPayload, password)
-            if (decryptedPayload.isEmpty() || !decryptedPayload.startsWith("{")) {
-                return@withContext false // Fail cryptography signature match
-            }
+            // 새 형식(VB2)과 1.8.5 까지의 옛 형식을 모두 연다.
+            val decryptedPayload = BackupCipher.open(encryptedPayload, password)
+                ?: return@withContext false
 
             val backupObj = JSONObject(decryptedPayload)
 
@@ -345,6 +353,9 @@ class BibleRepository(
                     )
                 }
             }
+
+            // 옛 백업에는 이 항목이 없다. 없으면 지금 기록을 그대로 둔다.
+            backupObj.optJSONObject("readChapters")?.let(readChapters::replaceWith)
 
             true
         } catch (e: Exception) {

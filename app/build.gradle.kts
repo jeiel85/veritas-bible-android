@@ -16,8 +16,8 @@ android {
     applicationId = "com.veritasbible.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 10
-    versionName = "1.8.5"
+    versionCode = 11
+    versionName = "2.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -51,6 +51,8 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      // 시험판은 배포판과 나란히 깔려 자료를 건드리지 않는다.
+      applicationIdSuffix = ".debug"
       if (file("${rootDir}/debug.keystore").exists()) {
         signingConfig = signingConfigs.getByName("debugConfig")
       }
@@ -64,7 +66,17 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      // 화면 시험이 창 그림과 2560x1600 화면을 함께 들고 있어 기본 512MB로는 빠듯하다.
+      all {
+        it.maxHeapSize = "1g"
+        // CI 에서는 기록만 남으므로 실패한 까닭을 다 적는다.
+        it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+      }
+    }
+  }
 
   // Room schema 산출물 위치. MigrationTestHelper 가 v1..v5 JSON 을 읽어
   // 마이그레이션 검증에 사용한다. Robolectric 단위 테스트는 main assets 로 머지된
