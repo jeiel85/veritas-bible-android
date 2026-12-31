@@ -23,7 +23,7 @@ import com.veritasbible.app.study.data.ThemeCheckKey
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.chapel.legible
 import com.veritasbible.app.ui.screens.Choice
-import com.veritasbible.app.ui.screens.StoneButton
+import com.veritasbible.app.ui.screens.ChapelButton
 import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 
@@ -162,7 +162,7 @@ internal fun ThemePanel(session: StudySession, viewModel: StudyViewModel) {
             Spacer(Modifier.height(16.dp))
             CarvedArea(tr("study_theme_proposition_label"), memo, { memo = it }, tag = "study_theme_proposition_input", lines = 3)
             Spacer(Modifier.height(16.dp))
-            StoneButton(tr("common_save"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_theme_save")) {
+            ChapelButton(tr("common_save"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_theme_save")) {
                 viewModel.updateSessionMeta(session.id, mainTheme = theme, mainPropositionMemo = memo)
                 viewModel.showMessage(saved)
             }
@@ -192,7 +192,7 @@ private fun ThemeCheck(sessionId: String, key: String, existing: StudyThemeCheck
             Column(Modifier.padding(start = 38.dp, bottom = 12.dp)) {
                 CarvedArea("", note, { note = it }, tag = "study_theme_check_note_$key", hint = tr("study_theme_check_note_hint"))
                 Spacer(Modifier.height(10.dp))
-                StoneButton(tr("common_save"), MaterialTheme.colorScheme.primary, true) {
+                ChapelButton(tr("common_save"), MaterialTheme.colorScheme.primary, true) {
                     viewModel.saveThemeCheck(sessionId, key, on, note)
                     open = false
                 }

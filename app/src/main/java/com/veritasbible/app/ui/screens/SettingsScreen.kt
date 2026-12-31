@@ -74,20 +74,20 @@ fun SettingsScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
 
             Part(tr("settings_backup_section"), tr("settings_backup_desc"))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoneButton(tr("settings_export_btn"), accent, true, Modifier.weight(1f).testTag("export_backup_trigger")) { dialog = SettingsDialog.EXPORT }
-                StoneButton(tr("settings_import_btn"), accent, false, Modifier.weight(1f).testTag("import_backup_trigger")) { dialog = SettingsDialog.IMPORT }
+                ChapelButton(tr("settings_export_btn"), accent, true, Modifier.weight(1f).testTag("export_backup_trigger")) { dialog = SettingsDialog.EXPORT }
+                ChapelButton(tr("settings_import_btn"), accent, false, Modifier.weight(1f).testTag("import_backup_trigger")) { dialog = SettingsDialog.IMPORT }
             }
 
             if (!installed || loading) {
                 Part(tr("settings_data_section"), tr("settings_data_desc_not_loaded"))
-                if (loading) GlassProgress(progress, trf("first_loading", (progress * 100).toInt()))
-                else StoneButton(tr("settings_data_download_btn"), accent, true, Modifier.fillMaxWidth().testTag("download_bible_settings_button")) { viewModel.downloadBibleData() }
+                if (loading) PaneProgress(progress, trf("first_loading", (progress * 100).toInt()))
+                else ChapelButton(tr("settings_data_download_btn"), accent, true, Modifier.fillMaxWidth().testTag("download_bible_settings_button")) { viewModel.downloadBibleData() }
             }
 
             Part(tr("settings_privacy_title"), tr("settings_privacy_desc"))
 
             Part(tr("settings_wipe_title"), tr("settings_wipe_desc"))
-            StoneButton(tr("settings_wipe_btn"), accent, false, Modifier.testTag("wipe_data_trigger")) { dialog = SettingsDialog.WIPE }
+            ChapelButton(tr("settings_wipe_btn"), accent, false, Modifier.testTag("wipe_data_trigger")) { dialog = SettingsDialog.WIPE }
 
             Spacer(Modifier.height(44.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -150,14 +150,14 @@ private fun ExportDialog(viewModel: BibleViewModel, onSave: () -> Unit, onDismis
                 Text(tr(if (payload.isEmpty()) "backup_export_desc" else "backup_export_ready"), style = MaterialTheme.typography.bodyMedium)
                 if (payload.isEmpty()) PasswordField(password, { password = it }, tr("backup_password_label"), "backup_password_field")
                 else {
-                    StoneButton(tr("backup_save_file"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("save_backup_button")) {
+                    ChapelButton(tr("backup_save_file"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("save_backup_button")) {
                         try {
                             onSave()
                         } catch (_: ActivityNotFoundException) {
                             viewModel.setOperationsMessage(noPicker)
                         }
                     }
-                    StoneButton(tr("reader_copy_btn"), MaterialTheme.colorScheme.primary, false, Modifier.fillMaxWidth().testTag("copy_backup_button")) {
+                    ChapelButton(tr("reader_copy_btn"), MaterialTheme.colorScheme.primary, false, Modifier.fillMaxWidth().testTag("copy_backup_button")) {
                         // 클립보드와 공유는 한 번에 넘길 수 있는 크기가 정해져 있어, 넘치면 앱이 꺼진다.
                         if (payload.length > MAX_INLINE) viewModel.setOperationsMessage(tooLarge)
                         else {
@@ -166,7 +166,7 @@ private fun ExportDialog(viewModel: BibleViewModel, onSave: () -> Unit, onDismis
                             onDismiss()
                         }
                     }
-                    StoneButton(tr("backup_share_btn"), MaterialTheme.colorScheme.primary, false, Modifier.fillMaxWidth().testTag("share_backup_button")) {
+                    ChapelButton(tr("backup_share_btn"), MaterialTheme.colorScheme.primary, false, Modifier.fillMaxWidth().testTag("share_backup_button")) {
                         if (payload.length > MAX_INLINE) viewModel.setOperationsMessage(tooLarge)
                         else {
                             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, payload) }, chooser))
@@ -230,7 +230,7 @@ private fun ImportDialog(viewModel: BibleViewModel, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("backup_import_desc"), style = MaterialTheme.typography.bodyMedium)
-                StoneButton(tr(if (fromFile == null) "backup_open_file" else "backup_file_ready"), MaterialTheme.colorScheme.primary, fromFile == null, Modifier.fillMaxWidth().testTag("open_backup_button")) {
+                ChapelButton(tr(if (fromFile == null) "backup_open_file" else "backup_file_ready"), MaterialTheme.colorScheme.primary, fromFile == null, Modifier.fillMaxWidth().testTag("open_backup_button")) {
                     // 파일 앱마다 백업 파일의 종류를 다르게 알려 와서 종류를 가리지 않는다.
                     try {
                         file.launch(arrayOf("*/*"))

@@ -7,9 +7,9 @@ import com.veritasbible.app.study.data.MarkType
 import com.veritasbible.app.ui.chapel.LocalChapel
 
 /**
- * 표시 종류마다 다른 유리의 빛깔.
+ * 표시 종류마다 다른 색연필의 빛깔.
  *
- * 같은 유리라도 밤에는 밝게, 낮에는 짙게 보여야 돌벽에 묻히지 않아서 두 벌을 둔다.
+ * 같은 색이라도 밤에는 밝게, 낮에는 짙게 보여야 벽에 묻히지 않아서 두 벌을 둔다.
  * 이 색은 화면에만 쓰고 저장하지 않는다. 고칠 때는 `MarkupThemeTest` 가 서로 구별되는지 잰다.
  */
 object MarkupTheme {
@@ -59,7 +59,7 @@ object MarkupTheme {
         MarkType.APPLICATION_CLUE to Color(0xFFFF7F6A)
     )
 
-    /** 백업에서 온 모르는 종류는 색 없는 유리로 보여 준다. */
+    /** 백업에서 온 모르는 종류는 색 없는 자국으로 보여 준다. */
     fun colorFor(markType: String, dark: Boolean): Color =
         (if (dark) night else day)[markType] ?: if (dark) Color(0xFFA9AFBC) else Color(0xFF7C828C)
 

@@ -99,7 +99,7 @@ class StudyScreensTest {
     }
 
     /** 요한복음 3장을 읽던 사람으로 앱을 열고 [prepare] 가 넣은 연구를 연다. */
-    private fun openStudy(language: String = "KO", wall: String = "COSMIC_NIGHT", theme: String = "DARK", prepare: suspend () -> String, walk: ActivityScenario<MainActivity>.(String) -> Unit) {
+    private fun openStudy(language: String = "KO", wall: String = "LIGHT", theme: String = "LIGHT", prepare: suspend () -> String, walk: ActivityScenario<MainActivity>.(String) -> Unit) {
         prefs.edit().clear().putString("app_language", language).putBoolean("onboarding_completed", true)
             .putString("reader_last_book", "요한복음").putInt("reader_last_chapter", 3)
             .putString("reader_theme", wall).putString("theme_mode", theme).putString("reader_translation_mode", "KOREAN").commit()
@@ -238,7 +238,7 @@ class StudyScreensTest {
 
     @Test
     fun english_hasNoKoreanOutsideTheScripture() = openStudy(
-        "EN", "LIGHT", "LIGHT", { StudySample.repository(db).createSession("Night visit", "요한복음", "John", 43, 3, 1, 3, 15).id }
+        "EN", "COSMIC_NIGHT", "DARK", { StudySample.repository(db).createSession("Night visit", "요한복음", "John", 43, 3, 1, 3, 15).id }
     ) { john ->
         val scripture = runBlocking { db.bibleDao().getVersesByBookChapter("요한복음", 3) }.map { quoted(it.text) }.toSet()
         val hangul = Regex("[가-힣ㄱ-ㅎ]")

@@ -42,7 +42,7 @@ import com.veritasbible.app.ui.LocalAppLanguage
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.isEnglishUi
 import com.veritasbible.app.ui.screens.Choice
-import com.veritasbible.app.ui.screens.StoneButton
+import com.veritasbible.app.ui.screens.ChapelButton
 import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 import java.text.ParseException
@@ -129,7 +129,7 @@ private fun OutlineRow(node: StudyOutlineNode, divisions: List<StudyDivision>, o
     val linked = node.linkedDivisionId?.let { id -> divisions.firstOrNull { it.id == id } }
     Row(
         Modifier.testTag("study_outline_node_${node.id}").drawBehind {
-            // 층마다 왼쪽에 납선이 하나씩 더 선다.
+            // 층마다 왼쪽에 줄이 하나씩 더 선다.
             for (i in 1..level) drawRect(chapel.ink.copy(alpha = .20f), Offset((i * 20 - 13).dp.toPx(), 0f), Size(1.4.dp.toPx(), size.height))
         }.padding(start = (level * 20).dp, top = if (level == 0) 14.dp else 0.dp)
     ) {
@@ -171,7 +171,7 @@ internal fun ApplicationPanel(session: StudySession, viewModel: StudyViewModel) 
                 else viewModel.toggleApplicationPracticed(session.id)
             }, Modifier.fillMaxWidth().padding(top = 14.dp).testTag("study_application_practiced_box"))
             Spacer(Modifier.height(16.dp))
-            StoneButton(tr("common_save"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_application_save")) {
+            ChapelButton(tr("common_save"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_application_save")) {
                 viewModel.saveApplication(session.id, truth, mirror, adjust, action, due)
             }
         }
@@ -257,28 +257,28 @@ internal fun ReportPanel(session: StudySession, viewModel: StudyViewModel) {
         part("head") {
             PanelTitle(tr("study_report_title"), tr("study_report_desc"))
             Spacer(Modifier.height(18.dp))
-            StoneButton(tr(if (report == null) "study_report_generate" else "study_report_again"), light, report == null, Modifier.fillMaxWidth().testTag("study_report_generate")) {
+            ChapelButton(tr(if (report == null) "study_report_generate" else "study_report_again"), light, report == null, Modifier.fillMaxWidth().testTag("study_report_generate")) {
                 viewModel.buildMarkdownReport(language) { _, markdown -> report = markdown }
             }
         }
         val markdown = report ?: return@StudyPanel
         part("send", top = 14.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoneButton(tr("study_report_copy"), light, false, Modifier.weight(1f).testTag("study_report_copy")) {
+                ChapelButton(tr("study_report_copy"), light, false, Modifier.weight(1f).testTag("study_report_copy")) {
                     clipboard.setText(AnnotatedString(markdown))
                     viewModel.showMessage(copied)
                 }
-                StoneButton(tr("study_report_share"), light, false, Modifier.weight(1f).testTag("study_report_share")) {
+                ChapelButton(tr("study_report_share"), light, false, Modifier.weight(1f).testTag("study_report_share")) {
                     val send = Intent(Intent.ACTION_SEND).setType("text/markdown").putExtra(Intent.EXTRA_SUBJECT, session.title).putExtra(Intent.EXTRA_TEXT, markdown)
                     context.startActivity(Intent.createChooser(send, shareTitle))
                 }
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoneButton(tr("study_report_pdf"), light, false, Modifier.weight(1f).testTag("study_report_pdf")) {
+                ChapelButton(tr("study_report_pdf"), light, false, Modifier.weight(1f).testTag("study_report_pdf")) {
                     attempt("pdf", { viewModel.showMessage(pdfFailed) }) { sharePdf(context, markdown, session.title, shareTitle) }
                 }
-                StoneButton(tr("study_report_print"), light, false, Modifier.weight(1f).testTag("study_report_print")) {
+                ChapelButton(tr("study_report_print"), light, false, Modifier.weight(1f).testTag("study_report_print")) {
                     attempt("print", { viewModel.showMessage(printFailed) }) { startStudyPrintJob(context, markdown, session.title, language) }
                 }
             }

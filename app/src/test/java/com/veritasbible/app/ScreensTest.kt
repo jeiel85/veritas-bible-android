@@ -102,7 +102,7 @@ class ScreensTest {
     }
 
     /** 이미 쓰던 사람: 안내를 마쳤고 [book] [chapter] 장을 읽던 상태. */
-    private fun returning(book: String, chapter: Int, wall: String = "COSMIC_NIGHT", theme: String = "DARK", mode: String = "KOREAN") {
+    private fun returning(book: String, chapter: Int, wall: String = "LIGHT", theme: String = "LIGHT", mode: String = "KOREAN") {
         prefs.edit().putBoolean("onboarding_completed", true).putString("reader_last_book", book).putInt("reader_last_chapter", chapter)
             .putString("reader_theme", wall).putString("theme_mode", theme).putString("reader_translation_mode", mode).commit()
     }
@@ -134,7 +134,7 @@ class ScreensTest {
             wait("passage_1")
             shot("02_reader")
 
-            // 본문을 눌러 절을 고르고 빛을 칠하면 노트에 모인다.
+            // 본문을 눌러 절을 고르고 색을 칠하면 노트에 모인다.
             compose.onNodeWithTag("passage_1").performTouchInput { click(topLeft + Offset(60f, 40f)) }
             wait("action_palette_card")
             tap("highlight_1")
@@ -190,7 +190,7 @@ class ScreensTest {
     }
 
     @Test
-    fun search_lightsTheBooksAndOpensTheVerse() {
+    fun search_clearsTheBooksAndOpensTheVerse() {
         returning("요한복음", 1)
         ActivityScenario.launch(MainActivity::class.java).use {
             tap("tab_search")
@@ -222,7 +222,7 @@ class ScreensTest {
     }
 
     @Test
-    fun corridorAndWindow_openAnotherChapterAndMarkItRead() {
+    fun wallAndWindow_openAnotherChapterAndMarkItRead() {
         returning("시편", 23)
         readSoFar(1 to 50, 2 to 40, 3 to 9, 18 to 42, 19 to 22, 20 to 31, 40 to 28, 41 to 16, 43 to 21)
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -230,7 +230,7 @@ class ScreensTest {
             shot("08_psalm")
             tap("reader_open_gallery")
             wait("window_gallery")
-            shot("06_corridor")
+            shot("06_wall")
             tap("window_19")
             wait("chapter_window")
             shot("07_window")
@@ -241,7 +241,7 @@ class ScreensTest {
             compose.waitUntil(20_000) { compose.onAllNodesWithTag("chapter_window").fetchSemanticsNodes().isEmpty() }
             readThisWeek()
             tap("tab_dashboard")
-            compose.onNodeWithTag("rose_done").assertIsDisplayed()
+            compose.onNodeWithTag("whole_done").assertIsDisplayed()
             compose.waitUntil(20_000) { compose.onAllNodes(hasText("7") and hasAnyAncestor(hasTestTag("streak_tracker_card")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             shot("10_progress")
         }
@@ -249,18 +249,18 @@ class ScreensTest {
     }
 
     @Test
-    fun daylight_readerProgressAndSettingsWithoutRecords() {
-        returning("요한복음", 3, theme = "LIGHT", wall = "LIGHT", mode = "COMBINED")
+    fun evening_readerProgressAndSettingsWithoutRecords() {
+        returning("요한복음", 3, theme = "DARK", wall = "COSMIC_NIGHT", mode = "COMBINED")
         ActivityScenario.launch(MainActivity::class.java).use {
             wait("passage_1")
-            shot("09_reader_day")
+            shot("09_reader_evening")
             compose.onNodeWithTag("scripture_list").performScrollToNode(hasTestTag("next_chapter"))
             compose.onNodeWithTag("mark_chapter_read").assertIsDisplayed()
-            shot("13_chapter_end_day")
+            shot("13_chapter_end_evening")
             compose.onNodeWithTag("scripture_list").performScrollToIndex(0)
             tap("tab_dashboard")
-            compose.onNodeWithTag("rose_done").assertIsDisplayed()
-            shot("12_progress_day")
+            compose.onNodeWithTag("whole_done").assertIsDisplayed()
+            shot("12_progress_evening")
             tap("tab_settings")
             shot("11_settings")
         }
@@ -372,7 +372,7 @@ class ScreensTest {
             compose.onNodeWithTag("scripture_list").performScrollToIndex(0)
             tap("reader_open_gallery")
             wait("window_gallery")
-            shot("21_wide_corridor")
+            shot("21_wide_wall")
         }
     }
 }

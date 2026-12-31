@@ -49,7 +49,7 @@ fun foundChapters(verses: List<BibleVerse>): List<FoundChapter> {
     return out.map { FoundChapter(it) }
 }
 
-/** 찾기: 낱말이 나온 책의 창에 불이 켜진다. */
+/** 찾기: 낱말이 나온 책의 창이 맑아진다. */
 @Composable
 fun SearchScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier, onNavigateToReader: () -> Unit) {
     val chapel = LocalChapel.current
@@ -76,7 +76,7 @@ fun SearchScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier, onNav
                     .pointerInput(chapters) {
                         detectTapGestures { at ->
                             val book = friezeBookAt(at.x, size.width.toFloat(), 7.dp.toPx())
-                            // 손가락보다 가느다란 창이라, 누른 자리에서 가장 가까운 켜진 창으로 간다.
+                            // 손가락보다 가느다란 창이라, 누른 자리에서 가장 가까운 맑은 창으로 간다.
                             val near = hits.keys.minByOrNull { kotlin.math.abs(it - book) } ?: return@detectTapGestures
                             scope.launch { list.scrollToItem(chapters.indexOfFirst { it.first.bookId == near } + 1) }
                         }
@@ -151,7 +151,7 @@ private fun FoundIn(found: FoundChapter, query: String, english: Boolean, onOpen
     }
 }
 
-/** 찾은 낱말에 창의 빛을 비춘다. */
+/** 찾은 낱말에 그 책의 빛깔을 칠한다. */
 internal fun litMatches(text: String, query: String, light: Color, chapel: Chapel): AnnotatedString = buildAnnotatedString {
     val word = typeset(query)
     var from = 0

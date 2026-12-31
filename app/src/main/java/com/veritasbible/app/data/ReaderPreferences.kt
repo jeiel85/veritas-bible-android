@@ -14,7 +14,10 @@ class ReaderPreferences(private val prefs: SharedPreferences) {
             prefs.edit().putInt(KEY_FONT_SIZE, value.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)).apply()
         }
 
-    /** `ReadTheme` enum 이름. */
+    /** 읽기 화면의 벽을 고른 적이 있는지. */
+    val hasReaderTheme: Boolean get() = prefs.contains(KEY_READER_THEME)
+
+    /** 읽기 화면의 벽(`LIGHT`·`SEPIA`·`COSMIC_NIGHT`). 고른 적이 없으면 흰 벽이다. */
     var readerTheme: String
         get() = prefs.getString(KEY_READER_THEME, null) ?: DEFAULT_READER_THEME
         set(value) {
@@ -88,7 +91,7 @@ class ReaderPreferences(private val prefs: SharedPreferences) {
         const val MIN_FONT_SIZE = 12
         const val MAX_FONT_SIZE = 32
         const val FONT_SIZE_STEP = 2
-        const val DEFAULT_READER_THEME = "COSMIC_NIGHT"
+        const val DEFAULT_READER_THEME = "LIGHT"
         const val DEFAULT_TRANSLATION_MODE = "COMBINED"
         const val DEFAULT_BOOK = "요한복음"
 

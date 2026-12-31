@@ -34,7 +34,7 @@ import com.veritasbible.app.data.BibleVerse
 import com.veritasbible.app.study.data.MarkType
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.chapel.aboveKeyboard
-import com.veritasbible.app.ui.screens.StoneButton
+import com.veritasbible.app.ui.screens.ChapelButton
 import com.veritasbible.app.ui.tr
 
 /** 벽에서 한 겹 나온 큰 판. 고를 것이 많은 물음에 쓴다. 아래 단추 줄은 늘 보인다. */
@@ -80,7 +80,7 @@ fun StudyMarkupDialog(
     StoneSheet(
         tr("study_markup_dialog_title"), onDismiss,
         buttons = {
-            StoneButton(tr("common_save"), MaterialTheme.colorScheme.primary, true, Modifier.testTag("study_markup_save"), enabled = verse != null && type != null && selected.isNotEmpty()) {
+            ChapelButton(tr("common_save"), MaterialTheme.colorScheme.primary, true, Modifier.testTag("study_markup_save"), enabled = verse != null && type != null && selected.isNotEmpty()) {
                 val v = verse
                 val t = type
                 if (v != null && t != null) onSave(v, start, end, selected, t, memo.trim().ifBlank { null })

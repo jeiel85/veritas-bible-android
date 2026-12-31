@@ -1,5 +1,6 @@
 package com.veritasbible.app
 
+import androidx.compose.ui.geometry.Offset
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -25,16 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,7 +51,7 @@ enum class MainTab(val glyph: Glyph, val tag: String) {
     READER(Glyph.READ, "tab_reader"),
     SEARCH(Glyph.SEARCH, "tab_search"),
     STUDY(Glyph.STUDY, "tab_study"),
-    DASHBOARD(Glyph.ROSE, "tab_dashboard"),
+    DASHBOARD(Glyph.WHOLE, "tab_dashboard"),
     NOTES(Glyph.NOTES, "tab_notes"),
     SETTINGS(Glyph.SETTINGS, "tab_settings")
 }
@@ -128,7 +126,7 @@ fun VeritasApp(viewModel: BibleViewModel) {
         isPrepopulating -> OpeningScreen(viewModel)
         openSessionId != null -> {
             LaunchedEffect(openSessionId) { studyViewModel.selectSession(openSessionId) }
-            StoneRoom(Modifier.fillMaxSize()) {
+            PlasterRoom(Modifier.fillMaxSize()) {
                 StudyDetailScreen(
                     bibleViewModel = viewModel,
                     studyViewModel = studyViewModel,
@@ -142,7 +140,7 @@ fun VeritasApp(viewModel: BibleViewModel) {
         }
         else -> Box(Modifier.fillMaxSize()) {
             Crossfade(targetState = currentTab, animationSpec = tween(220), label = "ScreenSwitchFade") { tab ->
-                // 읽기 화면은 막대 밑까지 돌벽이 이어지고, 나머지는 막대만큼 비운다.
+                // 읽기 화면은 막대 밑까지 벽이 이어지고, 나머지는 막대만큼 비운다.
                 val above = Modifier.navigationBarsPadding().padding(bottom = NavHeight)
                 rooms.SaveableStateProvider(tab.name) { if (tab == MainTab.READER) BibleReaderScreen(
                     viewModel = viewModel,
@@ -152,7 +150,7 @@ fun VeritasApp(viewModel: BibleViewModel) {
                         showCreateDialog = true
                     },
                     onChromeVisible = { chromeVisible = it }
-                ) else StoneRoom(Modifier.fillMaxSize()) {
+                ) else PlasterRoom(Modifier.fillMaxSize()) {
                     when (tab) {
                         MainTab.SEARCH -> SearchScreen(viewModel, above, onNavigateToReader = { currentTab = MainTab.READER })
                         MainTab.STUDY -> StudyListScreen(
@@ -208,17 +206,15 @@ fun VeritasApp(viewModel: BibleViewModel) {
 
 internal val NavHeight = 64.dp
 
-/** 아래 막대. 고른 칸에는 지금 읽는 책의 빛이 아치 모양으로 든다. */
+/** 아래 막대. 벽에서 한 겹 나온 선반이고, 고른 칸 위에는 지금 읽는 책의 빛깔이 띠로 놓인다. */
 @Composable
 private fun ChapelNav(room: Chapel, accent: Color, current: MainTab, onSelect: (MainTab) -> Unit) {
-    val stone = rememberStone()
     val light = room.legible(accent)
     val language = LocalAppLanguage.current
     Column(
-        Modifier.fillMaxWidth().testTag("app_navigation_bar").stoneWall(room, stone).drawBehind {
-            // 벽에서 튀어나온 돌 선반
-            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (room.dark) .09f else .55f), Color.Transparent), 0f, 10.dp.toPx()))
-            drawRect(Color.Black.copy(alpha = if (room.dark) .5f else .16f), size = Size(size.width, 1.dp.toPx()))
+        Modifier.fillMaxWidth().testTag("app_navigation_bar").drawBehind {
+            drawRect(room.raised)
+            drawRect(room.line.copy(alpha = if (room.dark) .9f else .30f), size = Size(size.width, 1.dp.toPx()))
         }.navigationBarsPadding()
     ) {
         Row(Modifier.fillMaxWidth().height(NavHeight), horizontalArrangement = Arrangement.Center) {
@@ -231,20 +227,15 @@ private fun ChapelNav(room: Chapel, accent: Color, current: MainTab, onSelect: (
                         Modifier.weight(1f).fillMaxHeight()
                             .selectable(on, role = Role.Tab) { onSelect(tab) }
                             .drawBehind {
-                                if (glow > 0f) {
-                                    val w = 46.dp.toPx()
-                                    val h = size.height - 3.dp.toPx()
-                                    translate((size.width - w) / 2, 3.dp.toPx()) {
-                                        drawPath(lancetPath(Size(w, h), .8f), Brush.verticalGradient(listOf(light.copy(alpha = .10f * glow), light.copy(alpha = .36f * glow)), 0f, h))
-                                    }
-                                }
+                                val w = 34.dp.toPx() * glow
+                                if (w > 0f) drawRect(light, Offset((size.width - w) / 2, 0f), Size(w, 3.dp.toPx()))
                             }
                             .testTag(tab.tag),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                     ) {
-                        ChapelGlyph(tab.glyph, if (on) room.ink else room.soft, filled = on, size = 23.dp)
+                        ChapelGlyph(tab.glyph, if (on) light else room.soft, filled = on, size = 23.dp)
                         Spacer(Modifier.height(3.dp))
-                        Text(title, maxLines = 1, style = WholeWords.copy(fontFamily = Ui, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 11.sp, lineHeight = 14.sp, color = if (on) room.ink else room.soft))
+                        Text(title, maxLines = 1, style = WholeWords.copy(fontFamily = Ui, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 11.sp, lineHeight = 14.sp, color = if (on) light else room.soft))
                     }
                 }
             }
@@ -254,7 +245,7 @@ private fun ChapelNav(room: Chapel, accent: Color, current: MainTab, onSelect: (
 
 /** 위아래 시스템 막대의 글자색을 벽의 밝기에 맞춘다. */
 @Composable
-private fun SystemBarIcons(dark: Boolean) {
+internal fun SystemBarIcons(dark: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
     SideEffect {
@@ -280,7 +271,7 @@ private fun OperationsNotice(viewModel: BibleViewModel, modifier: Modifier) {
     val chapel = LocalChapel.current
     AnimatedVisibility(message != null, modifier.navigationBarsPadding().padding(bottom = NavHeight + 16.dp, start = 24.dp, end = 24.dp), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
         Text(
-            shown, style = MaterialTheme.typography.bodyMedium, color = chapel.stone,
+            shown, style = MaterialTheme.typography.bodyMedium, color = chapel.wall,
             modifier = Modifier.background(chapel.ink, RoundedCornerShape(3.dp)).padding(horizontal = 18.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }
         )
     }

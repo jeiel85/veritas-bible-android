@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,13 +49,12 @@ import com.veritasbible.app.study.data.StudyStage
 import com.veritasbible.app.study.data.StudyThemeCheck
 import com.veritasbible.app.ui.chapel.BookWindow
 import com.veritasbible.app.ui.chapel.ChapelWindow
-import com.veritasbible.app.ui.chapel.GlassPicture
-import com.veritasbible.app.ui.chapel.LancetShape
+import com.veritasbible.app.ui.chapel.WindowView
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.chapel.Ui
 import com.veritasbible.app.ui.chapel.WholeWords
-import com.veritasbible.app.ui.chapel.lancetPath
-import com.veritasbible.app.ui.chapel.rememberGlass
+import com.veritasbible.app.ui.chapel.Sash
+import com.veritasbible.app.ui.chapel.rememberView
 import com.veritasbible.app.ui.isEnglishUi
 import com.veritasbible.app.ui.tr
 
@@ -102,15 +102,15 @@ internal fun writtenSteps(
 }
 
 /**
- * 아홉 단계 고르기. 그 책의 창 하나를 아홉 폭으로 나눠 벽에 세웠다.
+ * 아홉 단계 고르기. 그 책의 창밖 풍경을 아홉 폭으로 나눠 벽에 세웠다.
  *
- * 글을 적은 단계의 폭에 불이 들고, 서 있는 단계에는 아치 모양 빛이 든다.
- * 아홉 폭이 다 켜지면 창 그림이 이어진다.
+ * 글을 적은 단계의 유리가 맑아지고, 서 있는 단계 밑에는 빛깔 띠가 놓인다.
+ * 아홉 폭이 다 맑아지면 풍경 하나가 이어진다.
  */
 @Composable
 internal fun StudyArcade(window: BookWindow?, chapter: Int, current: StudyStep, written: Set<StudyStep>, onSelect: (StudyStep) -> Unit, modifier: Modifier = Modifier) {
     val chapel = LocalChapel.current
-    val glass = window?.let { rememberGlass(it.bookId).value }
+    val view = window?.let { rememberView(it.bookId).value }
     val english = isEnglishUi()
     val scroll = rememberScrollState()
     var viewport by remember { mutableIntStateOf(0) }
@@ -147,7 +147,7 @@ internal fun StudyArcade(window: BookWindow?, chapter: Int, current: StudyStep, 
                 Column(
                     (if (even) Modifier.weight(1f) else Modifier.widthIn(min = 66.dp))
                         .onPlaced { spots[step] = it.positionInParent().x.toInt() to it.size.width }
-                        .clip(LancetShape(.74f))
+                        .clip(RoundedCornerShape(3.dp))
                         .selectable(on, role = Role.Tab) { onSelect(step) }
                         .semantics { stateDescription = state }
                         .testTag(step.tag)
@@ -155,7 +155,7 @@ internal fun StudyArcade(window: BookWindow?, chapter: Int, current: StudyStep, 
                             if (glow <= 0f) return@drawBehind
                             val w = minOf(size.width, 74.dp.toPx())
                             translate((size.width - w) / 2, 0f) {
-                                drawPath(lancetPath(Size(w, size.height), .74f), Brush.verticalGradient(listOf(light.copy(alpha = .08f * glow), light.copy(alpha = .38f * glow)), 0f, size.height))
+                                drawRect(Brush.verticalGradient(listOf(light.copy(alpha = .04f * glow), light.copy(alpha = .20f * glow)), 0f, size.height), size = Size(w, size.height))
                                 drawRect(light.copy(alpha = glow), Offset(0f, size.height - 2.dp.toPx()), Size(w, 2.dp.toPx()))
                             }
                         }
@@ -163,7 +163,7 @@ internal fun StudyArcade(window: BookWindow?, chapter: Int, current: StudyStep, 
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (window == null) Spacer(Modifier.size(34.dp, 48.dp))
-                    else StepWindow(window, glass, chapter, i, Modifier.size(34.dp, 48.dp)) { lit }
+                    else StepWindow(view, i, Modifier.size(34.dp, 48.dp)) { lit }
                     Spacer(Modifier.height(6.dp))
                     Text(
                         tr(step.label), maxLines = 1, softWrap = false,
@@ -175,17 +175,17 @@ internal fun StudyArcade(window: BookWindow?, chapter: Int, current: StudyStep, 
     }
 }
 
-/** 창 하나를 아홉 폭으로 나눈 것 가운데 [i] 번째 폭. [lit] 만큼 유리에 불이 든다. */
+/** 풍경을 아홉 폭으로 나눈 것 가운데 [i] 번째 창. [lit] 만큼 유리가 맑다. */
 @Composable
-internal fun StepWindow(window: BookWindow, glass: GlassPicture?, chapter: Int, i: Int, modifier: Modifier, lit: () -> Float) {
-    val y = window.panes.getOrNull(chapter - 1)?.center?.y ?: .5f
-    ChapelWindow(glass, window, null, { aspect -> slice(i, y, aspect) }, modifier, k = .86f, inset = 2f, reveal = lit, origin = Offset((i + .5f) / 9f, y))
-}
+internal fun StepWindow(view: WindowView?, i: Int, modifier: Modifier, lit: () -> Float) =
+    ChapelWindow(view, StepSash, modifier, frame = 2.5.dp, camera = { aspect -> slice(i, aspect) }, reveal = lit)
 
-/** 창 그림을 세로로 아홉 폭 나눴을 때 [i] 번째 폭. [y] 높이를 가운데 둔다. */
-private fun slice(i: Int, y: Float, aspect: Float): Rect {
+private val StepSash = Sash.grid(1, 2)
+
+/** 풍경을 세로로 아홉 폭 나눴을 때 [i] 번째 폭. */
+private fun slice(i: Int, aspect: Float): Rect {
     val w = 1f / 9f
     val h = (w * aspect * 2f / 3f).coerceAtMost(1f)
-    val top = (y - h / 2).coerceIn(0f, 1f - h)
+    val top = (.5f - h / 2).coerceIn(0f, 1f - h)
     return Rect(i * w, top, (i + 1) * w, top + h)
 }

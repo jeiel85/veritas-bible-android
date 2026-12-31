@@ -9,7 +9,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
@@ -25,8 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,13 +34,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -73,10 +67,10 @@ import com.veritasbible.app.ui.chapel.Ui
 import com.veritasbible.app.ui.chapel.TypingDialog
 import com.veritasbible.app.ui.chapel.WholeWords
 import com.veritasbible.app.ui.chapel.aboveKeyboard
-import com.veritasbible.app.ui.chapel.drawShard
-import com.veritasbible.app.ui.chapel.lancetPath
+import com.veritasbible.app.ui.chapel.drawSwatch
+import com.veritasbible.app.ui.chapel.drawSmallPane
 import com.veritasbible.app.ui.chapel.legible
-import com.veritasbible.app.ui.screens.StoneButton
+import com.veritasbible.app.ui.screens.ChapelButton
 import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 import kotlinx.coroutines.delay
@@ -125,26 +119,18 @@ internal fun Modifier.recess(chapel: Chapel, light: Color, lit: () -> Float = { 
     }
 }
 
-private val Bloom = listOf(7f to .05f, 4f to .07f, 1.8f to .10f)
-
-/** 유리를 지나 벽에 비친 빛 한 조각. 본문의 표시와 고른 칸이 모두 이 빛을 쓴다. */
+/** 색연필로 한 번 칠한 자국. 본문의 표시와 고른 칸이 모두 이 색을 쓴다. */
 internal fun DrawScope.drawLight(chapel: Chapel, light: Color, area: Rect, on: Float = 1f) {
     if (on <= 0f || area.width <= 0f) return
-    clipRect(area.left, area.top, area.right, area.bottom, ClipOp.Difference) {
-        for ((spread, alpha) in Bloom) {
-            val g = spread.dp.toPx()
-            drawRoundRect(light.copy(alpha = alpha * on), Offset(area.left - g, area.top - g), Size(area.width + 2 * g, area.height + 2 * g), CornerRadius(g + 2.dp.toPx()))
-        }
-    }
     val a = MarkupTheme.strength(chapel.dark) * on
-    drawRect(
+    drawRoundRect(
         Brush.horizontalGradient(
             0f to light.copy(alpha = a * .76f), .16f to light.copy(alpha = a), .8f to light.copy(alpha = a * .88f), 1f to light.copy(alpha = a * .7f),
             startX = area.left, endX = area.right
         ),
-        area.topLeft, area.size
+        area.topLeft, area.size, CornerRadius(2.dp.toPx())
     )
-    // 유리의 아랫날. 옅은 빛깔도 벽에서 끝이 보이게 한다.
+    // 밑줄. 옅은 빛깔도 벽에서 끝이 보이게 한다.
     drawRect(chapel.legible(light, 3f).copy(alpha = on), Offset(area.left, area.bottom - 1.6.dp.toPx()), Size(area.width, 1.6.dp.toPx()))
 }
 
@@ -243,7 +229,7 @@ internal fun WritingPlace(add: String, tag: String, empty: Boolean, enabled: Boo
     val writing = open || empty
     Column(Modifier.padding(top = 20.dp)) {
         AnimatedVisibility(writing) { Column(Modifier.padding(bottom = 18.dp), content = fields) }
-        StoneButton(add, MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag(if (writing) tag else "${tag}_open"), enabled = enabled || !writing) {
+        ChapelButton(add, MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag(if (writing) tag else "${tag}_open"), enabled = enabled || !writing) {
             if (writing) onAdd()
             open = true
         }
@@ -270,7 +256,7 @@ internal fun NumberCell(label: String, value: String, onValueChange: (String) ->
 // ---- 고르는 칸 --------------------------------------------------------------
 
 /**
- * 유리 한 칸. 고르면 그 빛깔이 글자 뒤로 비친다.
+ * 고르는 칸 하나. 고르면 그 빛깔이 글자 뒤로 비친다.
  *
  * [on] 이 null 이면 고르는 칸이 아니라 누르는 칸이다. 누르는 자리는 48dp 를 지킨다.
  */
@@ -295,7 +281,7 @@ internal fun GlassChip(
         }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Canvas(Modifier.size(11.dp, 13.dp)) { drawShard(light, text.hashCode(), chapel.lead) }
+        Canvas(Modifier.size(11.dp, 13.dp)) { drawSwatch(light, text.hashCode()) }
         Spacer(Modifier.width(8.dp))
         if (reference != null) Text(reference, Modifier.padding(end = 6.dp), style = plain(12, if (on == true) chapel.ink else chapel.faint, bold = true))
         val ink = if (on == false) chapel.soft else chapel.ink
@@ -332,7 +318,7 @@ internal fun DivisionChips(divisions: List<StudyDivision>, picked: Set<String>, 
     }
 }
 
-/** 눌러서 불을 켜는 작은 창. 체크 상자를 대신한다. */
+/** 누르면 유리가 맑아지는 작은 창. 체크 상자를 대신한다. */
 @Composable
 internal fun LampRow(text: String, on: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier, style: TextStyle = serif(16, LocalChapel.current.ink)) {
     val chapel = LocalChapel.current
@@ -342,25 +328,12 @@ internal fun LampRow(text: String, on: Boolean, onToggle: (Boolean) -> Unit, mod
         modifier.defaultMinSize(minHeight = 52.dp).toggleable(on, role = Role.Checkbox, onValueChange = onToggle).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Canvas(Modifier.size(24.dp, 36.dp)) { drawLancet(chapel, light, lit) }
+        Canvas(Modifier.size(24.dp, 36.dp)) { drawSmallPane(chapel, light, lit) }
         Text(text, Modifier.weight(1f).padding(start = 14.dp), style = style)
     }
 }
 
-/** 작은 아치 창 하나. [lit] 만큼 불이 든다. */
-internal fun DrawScope.drawLancet(chapel: Chapel, light: Color, lit: Float, area: Size = size) {
-    val shape = lancetPath(area, .86f)
-    drawPath(shape, if (chapel.dark) Color(0xFF070912) else Color(0xFF8E9098))
-    val inset = 1.4.dp.toPx()
-    val glass = lancetPath(area, .86f, inset)
-    drawPath(glass, if (chapel.dark) Color(0xFF161D36) else Color(0xFF535B70))
-    if (lit > 0f) drawPath(glass, Brush.verticalGradient(listOf(lerp(light, Color.White, .45f), light, lerp(light, Color.Black, .28f)), 0f, area.height), alpha = lit)
-    if (!chapel.dark) return
-    // 밤에는 창턱 아래로 빛이 조금 흘러내린다.
-    if (lit > 0f) drawRect(Brush.verticalGradient(listOf(light.copy(alpha = .30f * lit), Color.Transparent), area.height, area.height + 7.dp.toPx()), Offset(0f, area.height), Size(area.width, 7.dp.toPx()))
-}
-
-/** 아홉 단계의 창을 작게 늘어놓은 것. 글이 적힌 단계에 불이 든다. */
+/** 아홉 단계의 창을 작게 늘어놓은 것. 글이 적힌 단계의 유리가 맑다. */
 @Composable
 internal fun NineLights(written: Set<StudyStep>, window: BookWindow?, modifier: Modifier = Modifier) {
     val label = trf("study_lights_a11y", written.size)
@@ -369,7 +342,7 @@ internal fun NineLights(written: Set<StudyStep>, window: BookWindow?, modifier: 
     Canvas(modifier.size(152.dp, 24.dp).semantics { contentDescription = label }) {
         val gap = size.width * .033f
         val w = (size.width - gap * 8) / 9
-        StudyStep.entries.forEachIndexed { i, step -> translate((w + gap) * i, 0f) { drawLancet(chapel, light, if (step in written) 1f else 0f, Size(w, size.height)) } }
+        StudyStep.entries.forEachIndexed { i, step -> translate((w + gap) * i, 0f) { drawSmallPane(chapel, light, if (step in written) 1f else 0f, Size(w, size.height)) } }
     }
 }
 
@@ -394,7 +367,7 @@ internal fun DeleteDialog(title: String, body: String, onDismiss: () -> Unit, on
     }
 ) { Text(body, style = MaterialTheme.typography.bodyLarge) }
 
-/** 벽에서 한 겹 나온 돌 위의 물음. */
+/** 벽에서 한 겹 나온 판 위의 물음. */
 @Composable
 internal fun StudyDialog(
     title: String, onDismiss: () -> Unit, dismissLabel: String = tr("common_cancel"),
@@ -418,7 +391,7 @@ internal fun StudyNotice(viewModel: StudyViewModel, modifier: Modifier = Modifie
     val chapel = LocalChapel.current
     AnimatedVisibility(message != null, modifier, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
         Text(
-            shown, style = MaterialTheme.typography.bodyMedium, color = chapel.stone,
+            shown, style = MaterialTheme.typography.bodyMedium, color = chapel.wall,
             modifier = Modifier.background(chapel.ink, RoundedCornerShape(3.dp)).padding(horizontal = 18.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }
         )
     }
