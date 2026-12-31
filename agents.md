@@ -11,7 +11,7 @@
 - Framework: Android 네이티브, Jetpack Compose
 - Language: Kotlin
 - Local DB: Room, SQLite
-- Design System: Material 3, Deep Navy (#1A237E) 브랜딩 컬러 준수
+- Design System: Material 3 위에 `ui/chapel`의 화면 세계(흰 회벽, 참나무 틀의 네모난 창, 벽에 비친 볕). 뾰족한 아치·스테인드글라스·돌벽·장미창 같은 중세 성당풍은 쓰지 않음(2027-01-01 사용자 지시)
 
 ## 소스 및 이력 관리
 

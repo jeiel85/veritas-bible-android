@@ -1,17 +1,16 @@
 package com.veritasbible.app.ui.chapel
 
 import android.content.Context
-import android.graphics.BitmapFactory
-import android.graphics.Region
+import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -39,20 +38,36 @@ class ChapelLogicTest {
         return out.mapValues { it.value.size }
     }
 
-    /** 장 끝의 다음 장 띠에서 유리가 자리 밖으로 넘쳐 본문을 덮은 적이 있다. */
+    /** 장 끝의 다음 장 띠에서 풍경이 자리 밖으로 넘쳐 본문을 덮은 적이 있다. */
     @Test
-    fun glass_staysInsideItsPlace() {
-        val image = ImageBitmap(120, 180).also { Canvas(it).drawRect(0f, 0f, 120f, 180f, Paint().apply { color = Color.White }) }
-        val glass = GlassPicture(image, ByteArray(4) { 1 }, 2, 2)
-        val out = ImageBitmap(200, 200)
-        for (reveal in listOf(0f, .5f, 1f)) CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(out), Size(200f, 200f)) {
-            translate(60f, 80f) { drawGlass(glass, null, cameraFor(Offset(.5f, .5f), .6f, .5f), Size(80f, 40f), reveal) }
+    fun view_staysInsideItsPlace() {
+        val view = WindowView.of(Bitmap.createBitmap(120, 180, Bitmap.Config.ARGB_8888).also { it.eraseColor(android.graphics.Color.WHITE) })
+        for (reveal in listOf(0f, .5f, 1f)) for (wall in listOf(NightChapel, DayChapel)) {
+            val out = ImageBitmap(200, 200)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(out), Size(200f, 200f)) {
+                translate(60f, 80f) { drawView(wall, view, Sash.grid(2, 2), cameraFor(Offset(.5f, .5f), .6f, .5f), Size(80f, 40f), { if (it == 2) 0f else if (it == 3) .5f else 1f }, reveal) }
+            }
+            val pixels = out.toPixelMap()
+            for (y in 0 until 200) for (x in 0 until 200) {
+                val inside = x in 60 until 140 && y in 80 until 120
+                assertEquals("$x, $y", inside, pixels[x, y].alpha > 0f)
+            }
+        }
+    }
+
+    /** 읽은 칸만 풍경이 또렷하고, 읽지 않은 칸에는 윤곽이 남지 않는다. */
+    @Test
+    fun onlyReadPanes_showTheView() {
+        val checker = Bitmap.createBitmap(120, 180, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 180) for (x in 0 until 120) checker.setPixel(x, y, if ((x / 6 + y / 6) % 2 == 0) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+        val out = ImageBitmap(120, 180)
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(out), Size(120f, 180f)) {
+            drawView(DayChapel, WindowView.of(checker), Sash.grid(2, 1), wholeCamera(1.5f), Size(120f, 180f), { if (it == 1) 1f else 0f })
         }
         val pixels = out.toPixelMap()
-        for (y in 0 until 200) for (x in 0 until 200) {
-            val inside = x in 60 until 140 && y in 80 until 120
-            assertEquals("$x, $y", inside, pixels[x, y].alpha > 0f)
-        }
+        fun range(x: IntRange) = (60 until 150).flatMap { y -> x.map { pixels[it, y].luminance() } }.let { it.max() - it.min() }
+        assertTrue("맑은 칸 ${range(8..50)}", range(8..50) > .8f)
+        assertTrue("뿌연 칸 ${range(70..112)}", range(70..112) < .12f)
     }
 
     @Test
@@ -62,64 +77,68 @@ class ChapelLogicTest {
         assertEquals(1189, windows.values.sumOf { it.chapters })
     }
 
+    /** 유리 칸이 겹치거나 비지 않고, 칸 한가운데를 누르면 그 장이 열린다. */
     @Test
     fun everyChapter_canBeTouchedOnItsWindow() {
-        for ((book, window) in WindowStore.catalog(context)) {
-            val ids = context.assets.open("windows/%02d.png".format(book)).use { BitmapFactory.decodeStream(it) }
-            val pixels = IntArray(ids.width * ids.height).also { ids.getPixels(it, 0, ids.width, 0, 0, ids.width, ids.height) }
-            assertEquals("$book 번 창", (1..window.chapters).toSet(), pixels.map { it and 0xFF }.toSet() - 0)
-            // 장 번호를 놓는 자리는 그 장의 유리 위다.
-            window.panes.forEachIndexed { i, pane ->
-                val x = (pane.center.x * ids.width).toInt().coerceIn(0, ids.width - 1)
-                val y = (pane.center.y * ids.height).toInt().coerceIn(0, ids.height - 1)
-                assertEquals("$book 번 창 ${i + 1}장", i + 1, pixels[y * ids.width + x] and 0xFF)
+        for (window in WindowStore.catalog(context).values) {
+            val panes = window.sash.panes
+            assertEquals("${window.bookId} 번 창", window.chapters, panes.size)
+            assertEquals("${window.bookId} 번 창의 넓이", 1f, panes.sumOf { (it.width * it.height).toDouble() }.toFloat(), 1e-3f)
+            panes.forEachIndexed { i, pane ->
+                assertEquals("${window.bookId} 번 창 ${i + 1}장", i + 1, window.sash.paneAt(pane.center.x, pane.center.y))
+                assertTrue(pane.left >= -1e-4f && pane.right <= 1.0001f && pane.top >= -1e-4f && pane.bottom <= 1.0001f)
             }
+            assertEquals(0, window.sash.paneAt(-.01f, .5f))
+            assertEquals(0, window.sash.paneAt(.5f, 1.01f))
+            assertEquals(window.chapters, window.sash.paneAt(1f, 1f))
         }
     }
 
-    /** 회랑(높이 1.61배)과 장 고르기(1.52배)의 아치 바깥으로 밀려난 장 번호가 없어야 한다. */
+    /** 어느 책의 창에도 실처럼 가늘거나 납작한 칸이 없고, 한 장만 도드라지게 크지 않다. */
     @Test
-    fun everyChapterNumber_sitsInsideTheArch() {
-        for ((aspect, k) in listOf(1.61f to .82f, 1.52f to .78f)) {
-            val size = Size(1000f, 1000f * aspect)
-            val arch = Region().apply { setPath(lancetPath(size, k).asAndroidPath(), Region(0, 0, 1000, size.height.toInt())) }
-            val view = wholeCamera(aspect)
-            for (window in WindowStore.catalog(context).values) window.panes.forEachIndexed { i, pane ->
-                val x = (pane.center.x - view.left) / view.width * size.width
-                val y = (pane.center.y - view.top) / view.height * size.height
-                assertTrue("${window.bookId} 번 창 ${i + 1}장 ($aspect)", arch.contains(x.toInt(), y.toInt()))
+    fun panes_haveAGoodShapeInEveryWindow() {
+        for (window in WindowStore.catalog(context).values) {
+            for (pane in window.sash.panes) {
+                val aspect = pane.height * 1.52f / pane.width
+                assertTrue("${window.bookId} 번 창(${window.chapters}장): $aspect", aspect in .6f..1.85f)
             }
+            val areas = window.sash.panes.map { it.width * it.height }
+            assertTrue("${window.bookId} 번 창의 큰 칸과 작은 칸 ${areas.max() / areas.min()}", areas.max() / areas.min() <= 4.05f)
         }
     }
 
     @Test
-    fun corridor_showsEveryBookOnceAndLeavesNoWindowAlone() {
+    fun walls_showEveryBookOnceAndLeaveNoWindowAlone() {
         for (columns in 2..8) {
-            val rows = corridor(columns).filterIsInstance<Stretch.Windows>().map { it.books }
+            val rows = wallsOf(columns).filterIsInstance<Stretch.Windows>().map { it.books }
             assertEquals((1..66).toList(), rows.flatten())
             assertTrue("$columns: $rows", rows.all { it.size in (if (columns > 2) 2 else 1)..columns })
         }
     }
 
     @Test
-    fun rose_hasOnePanePerChapterWithNewTestamentOutside() {
-        val rings = roseRings(929, 260)
-        assertEquals(1189, rings.sumOf { it.count })
-        assertEquals(260, rings.takeLast(2).sumOf { it.count })
-        for ((a, b) in rings.zipWithNext()) assertTrue(a.outer <= b.inner + 1e-4f)
-        // 유리가 지나치게 가늘거나 넓은 겹이 없다.
-        val widths = rings.map { 2 * Math.PI * (it.inner + it.outer) / 2 / it.count }
-        assertTrue("${widths.min()}..${widths.max()}", widths.max() / widths.min() < 1.8)
+    fun wholeWindow_hasOnePanePerChapterInBibleOrder() {
+        val windows = WindowStore.catalog(context).values
+        assertEquals(1189, WHOLE_COLUMNS * WHOLE_ROWS)
+        val panes = wholePanes(windows, mapOf(1 to setOf(1, 50), 2 to setOf(1), 39 to setOf(4), 40 to setOf(1), 66 to setOf(22)))
+        assertEquals(1189, panes.size)
+        // 창세기 1장·50장, 출애굽기 1장, 말라기 끝 장, 마태복음 1장, 요한계시록 끝 장
+        assertEquals(listOf(0, 49, 50, 928, 929, 1188), panes.indices.filter { panes[it] })
     }
 
+    /** 글은 그늘진 벽에도, 볕이 비친 자리에도, 등불이 데운 자리에도 놓인다. */
     @Test
-    fun lightFromAnyWindow_staysReadableOnEveryWall() {
+    fun text_staysReadableOnEveryWall() {
         for (wall in listOf(NightChapel, DuskChapel, DayChapel)) {
-            for (text in listOf(wall.ink, wall.soft, wall.faint)) assertTrue("${wall.name} $text", contrastOf(text, wall.stone) >= 4.5f)
-            for (window in WindowStore.catalog(context).values) {
-                assertTrue("${wall.name} ${window.bookId}", contrastOf(wall.legible(window.accent), wall.stone) >= 4.5f)
+            val places = listOfNotNull(wall.wall, wall.hardest, wall.lamp, lerp(wall.wall, wall.sun, wall.sunStrength), wall.raised)
+            for (place in places) {
+                for (text in listOf(wall.ink, wall.soft, wall.faint)) assertTrue("${wall.name} $text 위 $place ${contrastOf(text, place)}", contrastOf(text, place) >= 4.5f)
+                for (window in WindowStore.catalog(context).values) {
+                    val accent = wall.legible(window.accent)
+                    assertTrue("${wall.name} ${window.bookId} ${contrastOf(accent, place)}", contrastOf(accent, place) >= 4.5f)
+                }
+                assertTrue(contrastOf(wall.legible(Color.Gray), place) >= 4.5f)
             }
-            assertTrue(contrastOf(wall.legible(Color.Gray), wall.stone) >= 4.5f)
         }
     }
 

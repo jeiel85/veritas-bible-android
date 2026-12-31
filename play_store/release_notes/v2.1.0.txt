@@ -1,0 +1,24 @@
+<ko-KR>
+v2.1.0 흰 벽과 맑은 창
+
+화면의 분위기를 꾸밈없는 예배당으로 바꿨습니다.
+• 책마다 다른 창밖 풍경 66장을 새로 그렸습니다
+• 한 장을 다 읽으면 뿌옇던 유리 한 칸이 맑아집니다
+• 나무 창틀을 지난 볕이 흰 벽과 본문에 비칩니다
+• 성경 1,189장을 큰 창 하나에서 봅니다
+• 낮, 해질녘, 저녁 가운데 벽을 고릅니다
+
+메모, 하이라이트, 읽은 장, 연구 자료는 그대로 이어집니다.
+</ko-KR>
+<en-US>
+v2.1.0 White walls, clear windows
+
+The app now feels like a plain, simple chapel.
+• New landscapes outside the windows of all 66 books
+• Finish a chapter and its frosted pane turns clear
+• Sunlight through oak frames falls on white walls
+• See all 1,189 chapters in one large window
+• Choose day, dusk or evening walls
+
+Your notes, highlights, read chapters and studies carry over.
+</en-US>

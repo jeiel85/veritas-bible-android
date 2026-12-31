@@ -1,5 +1,6 @@
 package com.veritasbible.app.ui.screens
 
+import androidx.compose.ui.graphics.Path
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -45,12 +46,12 @@ import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 import kotlin.math.roundToInt
 
-/** 돌을 깎아 만든 단추. [primary] 면 창의 색이 배어 있다. */
+/** 나무를 켜서 칠한 단추. [primary] 면 풍경에서 온 빛깔을 입는다. */
 @Composable
-fun StoneButton(text: String, accent: Color, primary: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+fun ChapelButton(text: String, accent: Color, primary: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val chapel = LocalChapel.current
     val fill = if (primary) accent else lerp(chapel.raised, chapel.ink, .07f)
-    val ink = if (primary) (if (contrastOf(chapel.stone, accent) >= contrastOf(Color.White, accent)) chapel.stone else Color.White) else chapel.ink
+    val ink = if (primary) (if (contrastOf(chapel.wall, accent) >= contrastOf(Color.White, accent)) chapel.wall else Color.White) else chapel.ink
     Box(
         modifier
             .defaultMinSize(minHeight = 48.dp)
@@ -65,7 +66,7 @@ fun StoneButton(text: String, accent: Color, primary: Boolean, modifier: Modifie
     ) { Text(text, style = WholeWords.copy(fontFamily = Ui, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, color = ink, textAlign = TextAlign.Center)) }
 }
 
-/** 고른 절에 하는 일: 빛 칠하기, 메모, 연구, 복사, 공유. */
+/** 고른 절에 하는 일: 색칠하기, 메모, 연구, 복사, 공유. */
 @Composable
 internal fun VersePalette(
     viewModel: BibleViewModel, verses: List<BibleVerse>, accent: Color,
@@ -95,7 +96,7 @@ internal fun VersePalette(
             .testTag("action_palette_card"),
         contentAlignment = Alignment.TopCenter
     ) {
-        // 넓은 화면에서 유리 조각이 납작하게 늘어나지 않게 폭을 묶는다.
+        // 넓은 화면에서 색이 납작하게 늘어나지 않게 폭을 묶는다.
         Column(Modifier.widthIn(max = 620.dp).fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -119,8 +120,8 @@ internal fun VersePalette(
                             .testTag("highlight_$i")
                     ) {
                         Canvas(Modifier.fillMaxSize().padding(if (on) 0.dp else 4.dp)) {
-                            drawShard(color, i + 3, chapel.lead)
-                            if (on) drawPath(shardPath(size, i + 3), chapel.ink, style = Stroke(2.4.dp.toPx()))
+                            drawSwatch(color, i + 3)
+                            if (on) drawPath(swatchPath(size, i + 3), chapel.ink, style = Stroke(2.4.dp.toPx()))
                         }
                     }
                 }
@@ -131,7 +132,7 @@ internal fun VersePalette(
                 ) {
                     Canvas(Modifier.fillMaxSize().padding(4.dp)) {
                         val a = if (verses.any { it.highlightColor != null }) .8f else .28f
-                        drawPath(shardPath(size, 9), chapel.ink.copy(alpha = a), style = Stroke(1.6.dp.toPx()))
+                        drawPath(swatchPath(size, 9), chapel.ink.copy(alpha = a), style = Stroke(1.6.dp.toPx()))
                         drawLine(chapel.ink.copy(alpha = a), Offset(size.width * .30f, size.height * .72f), Offset(size.width * .70f, size.height * .28f), 1.6.dp.toPx())
                     }
                 }
@@ -139,12 +140,12 @@ internal fun VersePalette(
             Spacer(Modifier.height(14.dp))
             Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val each = Modifier.weight(1f)
-                StoneButton(tr("reader_study_btn"), accent, true, each.testTag("action_start_study_button")) {
+                ChapelButton(tr("reader_study_btn"), accent, true, each.testTag("action_start_study_button")) {
                     onClear()
                     onStartStudy(ReaderStudyRange(first.book, first.bookEn, first.bookId, first.chapter, first.verse, last.chapter, last.verse))
                 }
-                StoneButton(tr("reader_note_btn"), accent, false, each.testTag("action_memo_button"), enabled = verses.size == 1) { noting = true }
-                StoneButton(tr("reader_copy_btn"), accent, false, each) {
+                ChapelButton(tr("reader_note_btn"), accent, false, each.testTag("action_memo_button"), enabled = verses.size == 1) { noting = true }
+                ChapelButton(tr("reader_copy_btn"), accent, false, each) {
                     // 화면에 보이는 언어로 옮긴다. 둘 다 보고 있으면 앱의 언어를 따른다.
                     val inEnglish = if (mode == TranslationMode.COMBINED) english else mode == TranslationMode.ENGLISH
                     val body = verses.joinToString(" ") { typeset(if (inEnglish || missingKorean(it)) it.textEn else it.text) }
@@ -152,7 +153,7 @@ internal fun VersePalette(
                     viewModel.setOperationsMessage(if (verses.size == 1) copiedOne else copiedMany)
                     onClear()
                 }
-                StoneButton(tr("reader_share_btn"), accent, false, each) {
+                ChapelButton(tr("reader_share_btn"), accent, false, each) {
                     val ko = verses.joinToString("\n") { "${it.verse} ${typeset(if (missingKorean(it)) it.textEn else it.text)}" }
                     val en = verses.joinToString(" ") { it.textEn }
                     val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "[$reference]\n$ko\n($en)") }
@@ -231,15 +232,21 @@ internal fun TypeSheet(viewModel: BibleViewModel, accent: Color, onDismiss: () -
             Spacer(Modifier.height(20.dp))
             SheetLabel(tr("type_wall"))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(NightChapel to "wall_night", DuskChapel to "wall_dusk", DayChapel to "wall_day").forEach { (room, key) ->
+                listOf(DayChapel to "wall_day", DuskChapel to "wall_dusk", NightChapel to "wall_night").forEach { (room, key) ->
                     val on = chapelFor(wall).name == room.name
                     Column(
                         Modifier.weight(1f).selectable(on, role = Role.RadioButton) { viewModel.setReaderTheme(room.name) }.testTag(key),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Canvas(Modifier.fillMaxWidth().height(74.dp)) {
-                            drawRect(room.stone)
-                            drawRect(Brush.linearGradient(listOf(accentOf(room, accent).copy(alpha = if (room.dark) .55f else .42f), Color.Transparent), Offset(size.width * .2f, 0f), Offset(size.width * .8f, size.height)))
+                            drawRect(room.wall)
+                            // 벽에 비친 창 모양 볕
+                            val w = size.width * .30f
+                            for (c in 0..1) for (r in 0..1) {
+                                val x = size.width * .16f + c * (w + 2.dp.toPx()) + r * size.width * .10f
+                                val y = size.height * (.08f + r * .44f)
+                                drawPath(Path().apply { moveTo(x, y); lineTo(x + w, y); lineTo(x + w + size.width * .09f, y + size.height * .40f); lineTo(x + size.width * .09f, y + size.height * .40f); close() }, room.sun.copy(alpha = room.sunStrength))
+                            }
                             for (i in 0..2) drawRect(room.ink.copy(alpha = .8f), Offset(size.width * .18f, size.height * (.40f + i * .16f)), Size(size.width * (if (i == 2) .36f else .62f), 2.dp.toPx()))
                             drawRect(if (on) accent else chapel.ink.copy(alpha = .22f), style = Stroke((if (on) 2.4f else 1f).dp.toPx()))
                         }
@@ -251,14 +258,12 @@ internal fun TypeSheet(viewModel: BibleViewModel, accent: Color, onDismiss: () -
     }
 }
 
-private fun accentOf(room: Chapel, accent: Color) = if (room.dark) lerp(accent, Color(0xFF3458C8), .5f) else accent
-
 @Composable
 private fun SheetLabel(text: String) {
     Text(text, style = WholeWords.copy(fontFamily = Ui, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = LocalChapel.current.soft), modifier = Modifier.padding(bottom = 10.dp))
 }
 
-/** 하나만 고르는 줄. 고른 칸에 창의 색이 든다. */
+/** 하나만 고르는 줄. 고른 칸에 풍경에서 온 빛깔이 든다. */
 @Composable
 fun Choice(options: List<Pair<String, String>>, selected: String, accent: Color, tag: String, enabled: Boolean = true, onSelect: (String) -> Unit) {
     val chapel = LocalChapel.current

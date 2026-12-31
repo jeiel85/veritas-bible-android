@@ -1,5 +1,6 @@
 package com.veritasbible.app.ui.screens
 
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,11 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -23,9 +22,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.veritasbible.app.NavHeight
 import com.veritasbible.app.data.ReadingGoal
 import com.veritasbible.app.data.ReadingLog
 import com.veritasbible.app.ui.BibleViewModel
@@ -38,11 +37,10 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-/** 통독 기록: 성경 전체가 담긴 장미창과 읽은 시간. */
+/** 통독 기록: 성경 전체가 담긴 창과 읽은 시간. */
 @Composable
 fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     val chapel = LocalChapel.current
-    val accent = MaterialTheme.colorScheme.primary
     val logs by viewModel.readingLogs.collectAsState()
     val goal by viewModel.readingGoal.collectAsState()
     val read by viewModel.readChapters.collectAsState()
@@ -54,18 +52,18 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     var editing by remember { mutableStateOf(false) }
 
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val rose = @Composable { m: Modifier -> RoseWindow(read, trf("rose_a11y", total, done), m) }
+    val whole = @Composable { m: Modifier -> WholeWindow(read, trf("whole_a11y", total, done), m) }
     val record: LazyListScope.() -> Unit = {
             item {
                 Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(number(done), style = TextStyle(fontFamily = TitleLight, fontSize = 84.sp, lineHeight = 90.sp, letterSpacing = (-3).sp, color = chapel.ink), modifier = Modifier.testTag("rose_done"))
+                        Text(number(done), style = TextStyle(fontFamily = TitleLight, fontSize = 84.sp, lineHeight = 90.sp, letterSpacing = (-3).sp, color = chapel.ink), modifier = Modifier.testTag("whole_done"))
                         Text(
-                            trf("rose_of", number(total)), modifier = Modifier.padding(start = 12.dp, bottom = 18.dp).semantics { heading() },
+                            trf("whole_of", number(total)), modifier = Modifier.padding(start = 12.dp, bottom = 18.dp).semantics { heading() },
                             style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 26.sp, color = chapel.soft)
                         )
                     }
-                    if (done == 0) Text(tr(if (logs.any { it.countChapters > 0 }) "rose_empty_before" else "rose_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
+                    if (done == 0) Text(tr(if (logs.any { it.countChapters > 0 }) "whole_empty_before" else "whole_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
                     Spacer(Modifier.height(30.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         Figure(number(streak), tr("dash_streak_days"), Modifier.weight(1f).testTag("streak_tracker_card"))
@@ -74,9 +72,9 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
                     }
                     Spacer(Modifier.height(38.dp))
                     SectionLabel(tr("dash_week"))
-                    WeekLancets(logs, accent)
+                    WeekPanes(logs)
                     Spacer(Modifier.height(38.dp))
-                    goal?.let { GoalStrip(it, accent) { editing = true } }
+                    goal?.let { GoalStrip(it) { editing = true } }
                     Spacer(Modifier.height(38.dp))
                     SectionLabel(tr("dash_days"))
                     if (logs.isEmpty()) Text(tr("dash_days_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
@@ -91,11 +89,12 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
+        val tallest = (maxHeight - top - NavHeight - 150.dp).coerceAtLeast(320.dp)
         if (maxWidth > maxHeight && maxWidth >= 720.dp) {
-            // 눕힌 화면: 장미창은 왼쪽 벽에 통째로 서고 기록만 오른쪽에서 흐른다.
+            // 눕힌 화면: 창은 왼쪽 벽에 통째로 서고 기록만 오른쪽에서 흐른다.
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight().padding(start = 28.dp, end = 12.dp, top = top + 12.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
-                    rose(Modifier.widthIn(max = 680.dp).aspectRatio(1f))
+                    whole(Modifier.fillMaxHeight().aspectRatio(WHOLE_ASPECT, matchHeightConstraintsFirst = true))
                 }
                 LazyColumn(
                     Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally,
@@ -107,7 +106,8 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = top + 22.dp, bottom = 40.dp)
         ) {
             item {
-                rose(Modifier.widthIn(max = 560.dp).fillMaxWidth())
+                // 세로로 긴 화면에서도 읽은 장 수가 창 아래에 함께 보이게 한다.
+                whole(Modifier.widthIn(max = minOf(520.dp, tallest * WHOLE_ASPECT)).fillMaxWidth().aspectRatio(WHOLE_ASPECT))
                 Spacer(Modifier.height(26.dp))
             }
             record()
@@ -151,10 +151,11 @@ private fun Figure(value: String, label: String, modifier: Modifier) {
     }
 }
 
-/** 지난 이레를 창 일곱으로. 오래 읽은 날일수록 빛이 높이 찬다. */
+/** 지난 이레를 창 일곱으로. 오래 읽은 날일수록 유리가 높이까지 맑다. */
 @Composable
-private fun WeekLancets(logs: List<ReadingLog>, accent: Color) {
+private fun WeekPanes(logs: List<ReadingLog>) {
     val chapel = LocalChapel.current
+    val view by rememberView(WHOLE_BIBLE)
     val english = isEnglishUi()
     val days = remember(logs) {
         val key = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -167,25 +168,25 @@ private fun WeekLancets(logs: List<ReadingLog>, accent: Color) {
         }
     }
     val most = maxOf(days.maxOf { it.second }, 600L)
+    val oak = rememberOak()
     val names = if (english) listOf("S", "M", "T", "W", "T", "F", "S") else listOf("일", "월", "화", "수", "목", "금", "토")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        days.forEach { (weekday, seconds) ->
+        days.forEachIndexed { i, (weekday, seconds) ->
             val minutes = seconds / 60
             val label = "${names[weekday - 1]} " + trf("dash_minutes_value", minutes)
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = label }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Canvas(Modifier.fillMaxWidth().height(118.dp)) {
-                    val shape = lancetPath(size, .82f)
-                    drawPath(shape, if (chapel.dark) Color(0xFF111A38) else Color(0xFF39425F))
-                    val fill = size.height * (seconds.toFloat() / most)
-                    if (fill > 0f) clipPath(shape) {
-                        val y = size.height - fill
-                        drawRect(Brush.verticalGradient(listOf(lerp(accent, Color.White, .55f), accent, lerp(accent, Color.Black, .25f)), y, size.height), Offset(0f, y), Size(size.width, fill))
+                    val edge = 3.dp.toPx()
+                    val inner = Size(size.width - edge * 2, size.height - edge * 2)
+                    drawHungShadow(chapel, size, 5.dp.toPx())
+                    drawCasing(chapel, oak, size, edge)
+                    translate(edge, edge) {
+                        // 통독 창의 풍경을 일곱 폭으로 나눠 놓고, 읽은 만큼 아래에서부터 맑아진다.
+                        val fill = inner.height * (seconds.toFloat() / most)
+                        val camera = cameraFor(Offset(.17f + .11f * i, .56f), .30f, inner.height / inner.width)
+                        drawPartlyClear(chapel, view, camera, inner, Rect(0f, inner.height - fill, inner.width, inner.height))
+                        drawMuntins(chapel, oak, DaySash, inner)
                     }
-                    clipPath(shape) {
-                        for (i in 1..3) drawLine(chapel.lead, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), 1.6.dp.toPx())
-                        drawLine(chapel.lead, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), 1.6.dp.toPx())
-                    }
-                    drawPath(shape, chapel.lead, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx()))
                 }
                 Spacer(Modifier.height(7.dp))
                 Text(names[weekday - 1], style = WholeWords.copy(fontFamily = Ui, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = chapel.ink))
@@ -195,9 +196,13 @@ private fun WeekLancets(logs: List<ReadingLog>, accent: Color) {
     }
 }
 
+private val DaySash = Sash.grid(2, 4)
+
 @Composable
-private fun GoalStrip(goal: ReadingGoal, accent: Color, onChange: () -> Unit) {
+private fun GoalStrip(goal: ReadingGoal, onChange: () -> Unit) {
     val chapel = LocalChapel.current
+    val view by rememberView(WHOLE_BIBLE)
+    val oak = rememberOak()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             SectionLabel(tr("dash_goal_title"), Modifier.padding(bottom = 0.dp))
@@ -206,16 +211,16 @@ private fun GoalStrip(goal: ReadingGoal, accent: Color, onChange: () -> Unit) {
     }
     Canvas(Modifier.fillMaxWidth().height(30.dp)) {
         val n = goal.targetChapters.coerceIn(1, 40)
-        val lit = goal.completedChapters.toFloat() / goal.targetChapters.coerceAtLeast(1) * n
-        val w = size.width / n
-        for (i in 0 until n) {
-            val on = (lit - i).coerceIn(0f, 1f)
-            val tone = lerp(accent, if (i % 3 == 0) Color.White else Color.Black, if (i % 3 == 0) .22f else .06f * (i % 4))
-            drawRect(if (chapel.dark) Color(0xFF111A38) else Color(0xFF39425F), Offset(i * w, 0f), Size(w, size.height))
-            if (on > 0f) drawRect(Brush.verticalGradient(listOf(lerp(tone, Color.White, .4f), tone)), Offset(i * w, 0f), Size(w * on, size.height))
-            drawRect(chapel.lead, Offset(i * w, 0f), Size(1.6.dp.toPx(), size.height))
+        val clear = goal.completedChapters.toFloat() / goal.targetChapters.coerceAtLeast(1) * n
+        val edge = 3.dp.toPx()
+        val inner = Size(size.width - edge * 2, size.height - edge * 2)
+        drawHungShadow(chapel, size, 5.dp.toPx())
+        drawCasing(chapel, oak, size, edge)
+        translate(edge, edge) {
+            val fill = inner.width * (clear / n).coerceIn(0f, 1f)
+            drawPartlyClear(chapel, view, cameraFor(Offset(.5f, .84f), 1f, inner.height / inner.width), inner, Rect(0f, 0f, fill, inner.height))
+            drawMuntins(chapel, oak, Sash.grid(n, 1), inner)
         }
-        drawRect(chapel.lead, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx()))
     }
     Spacer(Modifier.height(8.dp))
     Text(trf("dash_goal_progress_desc", goal.targetChapters, goal.completedChapters), style = WholeWords.copy(fontFamily = Ui, fontSize = 14.sp, color = chapel.soft))

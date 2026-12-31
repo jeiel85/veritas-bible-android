@@ -45,13 +45,13 @@ import com.veritasbible.app.ui.chapel.ChapelTheme
 import com.veritasbible.app.ui.chapel.ChapelWindow
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.chapel.PaneWindow
-import com.veritasbible.app.ui.chapel.blurredLight
+import com.veritasbible.app.ui.chapel.Sash
+import com.veritasbible.app.ui.chapel.chapterCamera
 import com.veritasbible.app.ui.chapel.drawSpill
-import com.veritasbible.app.ui.chapel.paneCamera
-import com.veritasbible.app.ui.chapel.rememberGlass
+import com.veritasbible.app.ui.chapel.rememberView
 import com.veritasbible.app.ui.chapel.rememberSunSlant
 import com.veritasbible.app.ui.chapel.rememberWindows
-import com.veritasbible.app.ui.chapel.wholeCamera
+import com.veritasbible.app.ui.chapel.sashLight
 import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 
@@ -225,30 +225,28 @@ private fun CompactHead(session: StudySession, range: String, window: BookWindow
     }
 }
 
-/** 넓은 화면의 왼쪽 벽: 창이 걸려 있고, 그 빛이 아래 본문 위로 떨어진다. */
+/** 넓은 화면의 왼쪽 벽: 창이 나 있고, 볕이 아래 본문 뒤로 비친다. */
 @Composable
 private fun ColumnScope.HungWindow(session: StudySession, range: String, window: BookWindow, height: Dp, onBack: () -> Unit, passage: @Composable () -> Unit) {
     val chapel = LocalChapel.current
-    val glass by rememberGlass(window.bookId)
-    val pane = window.panes.getOrNull(session.startChapter - 1)
-    val width = height * .64f
+    val view by rememberView(window.bookId)
+    val width = height * .70f
     val aspect = height / width
-    val camera = { a: Float -> if (pane == null) wholeCamera(a) else paneCamera(pane, a) }
-    val mask = remember(glass) { glass?.mask { if (it == session.startChapter) 1f else .66f } }
-    val light = remember(glass, chapel.dark) { glass?.let { blurredLight(it, camera(aspect), chapel.dark) } }
+    val sash = remember { Sash.plain(aspect) }
+    val light = remember { sashLight(sash, aspect) }
     val dawn = remember { Animatable(0f) }
-    LaunchedEffect(glass != null) { if (glass != null) dawn.animateTo(1f, tween(1300)) }
+    LaunchedEffect(view != null) { if (view != null) dawn.animateTo(1f, tween(1300)) }
     val slant = rememberSunSlant()
     Column(
         Modifier.weight(1f).fillMaxWidth().drawBehind {
-            if (light != null) drawSpill(chapel, light, Offset(66.dp.toPx(), (12.dp + height).toPx()), width.toPx() * .92f, 330.dp.toPx(), slant * .6f, .62f * dawn.value)
+            drawSpill(chapel, light, Offset(66.dp.toPx(), (12.dp + height).toPx()), width.toPx() * .92f, 330.dp.toPx(), slant * .6f, .9f * dawn.value)
         }
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
             BackButton(onBack)
             ChapelWindow(
-                glass, window, mask, camera, Modifier.padding(start = 6.dp).size(width, height), k = .84f, inset = 7f,
-                reveal = { dawn.value }, origin = pane?.center ?: Offset(.5f, .5f)
+                view, sash, Modifier.padding(start = 6.dp).size(width, height), frame = 8.dp,
+                camera = { chapterCamera(session.startChapter, window.chapters, it) }, reveal = { dawn.value }
             )
             Column(Modifier.weight(1f).height(height).padding(start = 22.dp, end = 24.dp), verticalArrangement = Arrangement.Bottom) {
                 Text(range, style = plain(14, MaterialTheme.colorScheme.primary, bold = true))

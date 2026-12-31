@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -115,13 +114,13 @@ private fun Unwritten(viewModel: BibleViewModel, title: String, body: String, on
     val catalog by viewModel.bookCatalog.collectAsState()
     val entry = catalog.firstOrNull { it.ko == book }
     val window = rememberWindows()[entry?.bookId ?: 0]
-    val glass by rememberGlass(entry?.bookId ?: 0, thumb = true)
+    val view by rememberView(entry?.bookId ?: WHOLE_BIBLE, thumb = true)
     val name = if (isEnglishUi()) entry?.en ?: book else book
     Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
         if (window != null) {
             ChapelWindow(
-                glass, window, null, ::wholeCamera, inset = 6f,
-                modifier = Modifier.width(118.dp).aspectRatio(.62f).clickable(role = Role.Button, onClick = onRead)
+                view, Sash.grid(3, 4), frame = 6.dp,
+                modifier = Modifier.width(122.dp).aspectRatio(.66f).clickable(role = Role.Button, onClick = onRead)
                     .semantics { contentDescription = name }.testTag("notes_open_reader")
             )
             Spacer(Modifier.width(24.dp))

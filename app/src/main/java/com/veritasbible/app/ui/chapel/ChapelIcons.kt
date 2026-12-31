@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -14,16 +13,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
-/** 이 앱의 그림 문자. 모두 24칸 격자에 납선 굵기로 그린다. */
-enum class Glyph { READ, SEARCH, STUDY, NOTES, ROSE, SETTINGS, WINDOW, TYPE }
+/** 이 앱의 그림 문자. 모두 24칸 격자에 같은 굵기로 그린다. */
+enum class Glyph { READ, SEARCH, STUDY, NOTES, WHOLE, SETTINGS, WINDOW, TYPE }
 
 @Composable
 fun ChapelGlyph(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: Dp = 24.dp, filled: Boolean = false) {
@@ -60,14 +57,12 @@ private fun DrawScope.draw(glyph: Glyph, c: Color, filled: Boolean) {
             stroke { moveTo(13.4f, 7.2f); lineTo(16.8f, 10.6f) }
             stroke { moveTo(13f, 20f); lineTo(20f, 20f) }
         }
-        Glyph.ROSE -> {
-            drawCircle(c, 9f, Offset(12f, 12f), style = line)
-            if (filled) drawCircle(c.copy(alpha = .30f), 9f, Offset(12f, 12f))
-            drawCircle(c, 2.4f, Offset(12f, 12f), style = Stroke(1.4f))
-            for (i in 0 until 8) {
-                val a = i * PI / 4 + PI / 8
-                drawLine(c, Offset(12f + 2.4f * cos(a).toFloat(), 12f + 2.4f * sin(a).toFloat()), Offset(12f + 9f * cos(a).toFloat(), 12f + 9f * sin(a).toFloat()), 1.2f)
-            }
+        Glyph.WHOLE -> {
+            // 칸이 잔 창: 성경 전체
+            val frame: Path.() -> Unit = { moveTo(4.6f, 3.4f); lineTo(19.4f, 3.4f); lineTo(19.4f, 20.6f); lineTo(4.6f, 20.6f); close() }
+            tint(frame); stroke(frame)
+            for (x in listOf(9.53f, 14.47f)) drawLine(c, Offset(x, 3.4f), Offset(x, 20.6f), 1.15f)
+            for (y in listOf(7.7f, 12f, 16.3f)) drawLine(c, Offset(4.6f, y), Offset(19.4f, y), 1.15f)
         }
         Glyph.SETTINGS -> {
             for ((y, x) in listOf(6.5f to 15.5f, 12f to 8.5f, 17.5f to 13.5f)) {
@@ -77,12 +72,12 @@ private fun DrawScope.draw(glyph: Glyph, c: Color, filled: Boolean) {
                 drawCircle(c, 2.3f, Offset(x, y), style = Stroke(1.5f))
             }
         }
-        Glyph.WINDOW -> translate(4.5f, 2.2f) {
-            val arch = lancetPath(Size(15f, 19.6f), 0.82f)
-            if (filled) drawPath(arch, c.copy(alpha = .30f))
-            drawPath(arch, c, style = line)
-            drawLine(c, Offset(7.5f, 0.4f), Offset(7.5f, 19.6f), 1.2f)
-            drawLine(c, Offset(0f, 12.4f), Offset(15f, 12.4f), 1.2f)
+        Glyph.WINDOW -> {
+            val frame: Path.() -> Unit = { moveTo(5f, 3f); lineTo(19f, 3f); lineTo(19f, 19f); lineTo(5f, 19f); close() }
+            tint(frame); stroke(frame)
+            drawLine(c, Offset(12f, 3f), Offset(12f, 19f), 1.3f)
+            drawLine(c, Offset(5f, 11f), Offset(19f, 11f), 1.3f)
+            drawLine(c, Offset(3.4f, 21.2f), Offset(20.6f, 21.2f), 1.6f, StrokeCap.Round)
         }
         Glyph.TYPE -> {
             drawArc(c, 200f, 0f, false, Offset.Zero, Size.Zero)
@@ -94,35 +89,36 @@ private fun DrawScope.draw(glyph: Glyph, c: Color, filled: Boolean) {
     }
 }
 
-/** 가장자리가 고르지 않은 유리 조각 하나. [seed] 마다 모양이 조금씩 다르다. */
-fun shardPath(size: Size, seed: Int): Path {
+/** 색연필로 한 번 그은 자국. [seed] 마다 끝이 조금씩 다르다. */
+fun swatchPath(size: Size, seed: Int): Path {
     val r = java.util.Random(seed * 7919L + 13)
     fun j(v: Float) = v * (r.nextFloat() - .5f)
     val w = size.width
     val h = size.height
     return Path().apply {
-        moveTo(w * .14f + j(w * .16f), h * .06f + j(h * .08f))
-        lineTo(w * .62f + j(w * .2f), h * .02f + j(h * .03f))
-        lineTo(w * .97f + j(w * .04f), h * .26f + j(h * .22f))
-        lineTo(w * .92f + j(w * .08f), h * .84f + j(h * .16f))
-        lineTo(w * .44f + j(w * .26f), h * .98f + j(h * .03f))
-        lineTo(w * .04f + j(w * .05f), h * .70f + j(h * .24f))
+        moveTo(w * .05f + j(w * .05f), h * .20f + j(h * .10f))
+        cubicTo(w * .30f, h * .08f + j(h * .08f), w * .64f, h * .12f + j(h * .08f), w * .96f + j(w * .04f), h * .07f + j(h * .08f))
+        cubicTo(w * .99f, h * .32f, w * .93f, h * .58f, w * .95f + j(w * .04f), h * .82f + j(h * .10f))
+        cubicTo(w * .66f, h * .92f + j(h * .08f), w * .34f, h * .86f + j(h * .08f), w * .04f + j(w * .05f), h * .94f + j(h * .06f))
+        cubicTo(w * .02f, h * .70f, w * .08f, h * .44f, w * .05f, h * .20f)
         close()
     }
 }
 
-/** 빛이 지나는 유리 조각을 그린다. */
-fun DrawScope.drawShard(color: Color, seed: Int, lead: Color, at: Offset = Offset.Zero, size: Size = this.size) {
+/** 색연필 자국을 그린다. */
+fun DrawScope.drawSwatch(color: Color, seed: Int, at: Offset = Offset.Zero, size: Size = this.size) {
     translate(at.x, at.y) {
-        val shape = shardPath(size, seed)
-        val b: Rect = shape.getBounds()
-        drawPath(
-            shape,
-            androidx.compose.ui.graphics.Brush.radialGradient(
-                listOf(androidx.compose.ui.graphics.lerp(color, Color.White, .42f), color, androidx.compose.ui.graphics.lerp(color, Color.Black, .34f)),
-                center = Offset(b.left + b.width * .38f, b.top + b.height * .34f), radius = b.maxDimension * .78f
-            )
-        )
-        drawPath(shape, lead, style = Stroke(1.8.dp.toPx(), join = StrokeJoin.Round))
+        val shape = swatchPath(size, seed)
+        drawPath(shape, color.copy(alpha = .84f))
+        clipPath(shape) {
+            // 종이 결에 걸려 군데군데 성긴 자국
+            val r = java.util.Random(seed * 31L + 5)
+            val step = (size.height / 5f).coerceAtLeast(2f)
+            var y = r.nextFloat() * step
+            while (y < size.height) {
+                drawLine(Color.White.copy(alpha = .10f + .14f * r.nextFloat()), Offset(0f, y + step * .5f), Offset(size.width, y - step * .2f), step * .28f)
+                y += step
+            }
+        }
     }
 }

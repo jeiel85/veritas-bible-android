@@ -29,16 +29,16 @@ import com.veritasbible.app.ui.chapel.BookWindow
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.chapel.PaneWindow
 import com.veritasbible.app.ui.chapel.RoomTitle
-import com.veritasbible.app.ui.chapel.blurredLight
-import com.veritasbible.app.ui.chapel.cameraFor
+import com.veritasbible.app.ui.chapel.Sash
+import com.veritasbible.app.ui.chapel.sashLight
 import com.veritasbible.app.ui.chapel.drawSpill
 import com.veritasbible.app.ui.chapel.legible
-import com.veritasbible.app.ui.chapel.rememberGlass
+import com.veritasbible.app.ui.chapel.rememberView
 import com.veritasbible.app.ui.chapel.rememberSunSlant
 import com.veritasbible.app.ui.chapel.rememberWindows
 import com.veritasbible.app.ui.isEnglishUi
 import com.veritasbible.app.ui.screens.Said
-import com.veritasbible.app.ui.screens.StoneButton
+import com.veritasbible.app.ui.screens.ChapelButton
 import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 import com.veritasbible.app.util.LanguageManager
@@ -66,13 +66,12 @@ fun StudyListScreen(
             Column(Modifier.widthIn(max = if (two) 1080.dp else 720.dp).fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     RoomTitle(tr("study_title"), Modifier.weight(1f))
-                    if (sessions.isNotEmpty()) StoneButton(tr("study_create_from_reader"), accent, true, Modifier.testTag("study_create_fab"), onClick = onStartNewFromReader)
+                    if (sessions.isNotEmpty()) ChapelButton(tr("study_create_from_reader"), accent, true, Modifier.testTag("study_create_fab"), onClick = onStartNewFromReader)
                 }
                 if (sessions.isEmpty()) {
                     val book by bibleViewModel.currentBook.collectAsState()
-                    val chapter by bibleViewModel.currentChapter.collectAsState()
                     val catalog by bibleViewModel.bookCatalog.collectAsState()
-                    NoStudies(windows[catalog.firstOrNull { it.ko == book }?.bookId], chapter, onStartNewFromReader)
+                    NoStudies(windows[catalog.firstOrNull { it.ko == book }?.bookId], onStartNewFromReader)
                 }
                 else LazyVerticalGrid(
                     GridCells.Fixed(if (two) 2 else 1), Modifier.fillMaxSize().testTag("study_list"),
@@ -95,18 +94,16 @@ fun StudyListScreen(
     }
 }
 
-/** 마지막에 쓰던 연구. 그 장의 창이 크게 걸리고 빛이 아래로 떨어진다. */
+/** 마지막에 쓰던 연구. 그 책의 창이 크게 나 있고 볕이 아래 벽에 비친다. */
 @Composable
 private fun Latest(session: StudySession, window: BookWindow?, written: Set<StudyStep>, onOpen: () -> Unit, onDelete: () -> Unit) {
     val chapel = LocalChapel.current
-    val glass by rememberGlass(session.bookId, thumb = true)
-    val pane = window?.panes?.getOrNull(session.startChapter - 1)
-    val light = remember(glass, pane, chapel.dark) { glass?.let { g -> pane?.let { blurredLight(g, cameraFor(it.bounds.center, .5f, 1.6f), chapel.dark) } } }
+    val light = remember { sashLight(Sash.grid(2, 3), 1.2f) }
     val slant = rememberSunSlant()
     Column {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = tr("study_open"), onClick = onOpen).testTag("study_session_card_${session.id}")
-                .drawBehind { if (light != null) drawSpill(chapel, light, Offset(5.dp.toPx(), 208.dp.toPx()), 108.dp.toPx(), 84.dp.toPx(), slant * .7f, .85f) }
+                .drawBehind { drawSpill(chapel, light, Offset(5.dp.toPx(), 208.dp.toPx()), 108.dp.toPx(), 96.dp.toPx(), slant * .7f, 1f) }
                 .padding(top = 14.dp, bottom = 62.dp)
         ) {
             PaneWindow(session.bookId, session.startChapter, Modifier.size(118.dp, 194.dp))
@@ -156,21 +153,21 @@ private fun Whereabouts(session: StudySession, modifier: Modifier) {
     }
 }
 
-/** 연구가 없을 때: 읽던 책의 창을 아홉 폭으로 나눠 세우고, 등불 하나가 그 뒤를 천천히 지나간다. */
+/** 연구가 없을 때: 읽던 책의 풍경을 아홉 창으로 나눠 세우고, 유리가 차례로 맑아졌다 흐려진다. */
 @Composable
-private fun NoStudies(window: BookWindow?, chapter: Int, onStart: () -> Unit) {
+private fun NoStudies(window: BookWindow?, onStart: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val lamp by rememberInfiniteTransition(label = "lamp").animateFloat(-1.5f, 9.5f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "walk")
     Column(Modifier.padding(horizontal = 24.dp)) {
         if (window != null) {
-            val glass by rememberGlass(window.bookId)
+            val view by rememberView(window.bookId)
             Row(Modifier.padding(top = 26.dp, bottom = 16.dp).widthIn(max = 520.dp).fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                for (i in StudyStep.entries.indices) StepWindow(window, glass, chapter, i, Modifier.weight(1f).fillMaxHeight()) { (1f - abs(i - lamp) / 2.4f).coerceIn(0f, 1f) }
+                for (i in StudyStep.entries.indices) StepWindow(view, i, Modifier.weight(1f).fillMaxHeight()) { (1f - abs(i - lamp) / 2.4f).coerceIn(0f, 1f) }
             }
         }
         Said(tr("study_empty_title"), tr("study_empty_desc"), Modifier.fillMaxWidth())
         Spacer(Modifier.height(24.dp))
-        StoneButton(tr("study_create_from_reader"), accent, true, Modifier.testTag("study_create_fab"), onClick = onStart)
+        ChapelButton(tr("study_create_from_reader"), accent, true, Modifier.testTag("study_create_fab"), onClick = onStart)
     }
 }
 

@@ -1,10 +1,12 @@
 package com.veritasbible.app.ui.chapel
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,19 +23,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -44,7 +52,7 @@ fun RoomTitle(text: String, modifier: Modifier = Modifier) = Text(
     style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 40.sp, letterSpacing = (-.5).sp, color = LocalChapel.current.ink)
 )
 
-/** 벽에 파인 홈 위에 글을 쓰는 칸. */
+/** 나무 선반 위에 글을 쓰는 칸. */
 @Composable
 fun CarvedField(
     value: String, onValueChange: (String) -> Unit, hint: String, clearLabel: String, tag: String,
@@ -76,17 +84,32 @@ fun CarvedField(
     }
 }
 
-/** 그 장의 유리만 담은 작은 창. */
+/** 그 책의 풍경이 보이는 작은 창. 장마다 보이는 자리가 조금씩 다르다. */
 @Composable
 fun PaneWindow(bookId: Int, chapter: Int, modifier: Modifier) {
     val window = rememberWindows()[bookId] ?: return
-    val glass by rememberGlass(bookId, thumb = true)
-    val pane = window.panes.getOrNull(chapter - 1)
-    val camera = remember(pane) { { aspect: Float -> if (pane == null) wholeCamera(aspect) else cameraFor(pane.bounds.center, .5f, aspect) } }
-    ChapelWindow(glass, window, null, camera, modifier, inset = 2.4f)
+    val view by rememberView(bookId, thumb = true)
+    ChapelWindow(view, SmallSash, modifier, frame = 3.dp, camera = { chapterCamera(chapter, window.chapters, it, .74f) })
 }
 
-/** 창 예순여섯을 한 줄로 세운 띠. [level] 만큼 불이 든다. */
+private val SmallSash = Sash.grid(2, 3)
+
+/** 작은 네모 창 하나. [lit] 만큼 유리가 맑아져 창밖 빛이 보인다. */
+fun DrawScope.drawSmallPane(chapel: Chapel, light: Color, lit: Float, area: Size = size) {
+    val frame = (area.minDimension * .10f).coerceIn(1.dp.toPx(), 2.dp.toPx())
+    drawRect(if (chapel.dark) Color(0xFF8A6D50) else Color(0xFFB98F60), size = area)
+    val inner = Size(area.width - frame * 2, area.height - frame * 2)
+    translate(frame, frame) {
+        drawRect(if (chapel.dark) Color(0xFF39404A) else Color(0xFFDDE0DB), size = inner)
+        if (lit > 0f) drawRect(Brush.verticalGradient(listOf(lerp(light, Color.White, .72f), lerp(light, Color.White, .30f), light), 0f, inner.height), size = inner, alpha = lit)
+        val bar = frame * .7f
+        val wood = if (chapel.dark) Color(0xFF8A6D50) else Color(0xFFF3EDE1)
+        drawRect(wood, Offset((inner.width - bar) / 2, 0f), Size(bar, inner.height))
+        drawRect(wood, Offset(0f, inner.height * .5f - bar / 2), Size(inner.width, bar))
+    }
+}
+
+/** 창 예순여섯을 한 줄로 세운 띠. [level] 만큼 유리가 맑다. */
 @Composable
 fun WindowFrieze(level: (Int) -> Float, modifier: Modifier = Modifier) {
     val chapel = LocalChapel.current
@@ -96,18 +119,61 @@ fun WindowFrieze(level: (Int) -> Float, modifier: Modifier = Modifier) {
         if (list.isEmpty()) return@Canvas
         val gap = 7.dp.toPx()
         val w = (size.width - gap) / list.size
+        val rail = 1.6.dp.toPx()
         list.forEach { window ->
             val x = (window.bookId - 1) * w + if (window.bookId > 39) gap else 0f
             val on = level(window.bookId).coerceIn(0f, 1f)
-            val s = Size(w * .80f, size.height)
-            val shape = lancetPath(s, .9f)
-            translate(x, 0f) {
-                drawPath(shape, if (chapel.dark) Color(0xFF151D3A) else Color(0xFF4A5268))
-                if (on > 0f) drawPath(
-                    shape,
-                    Brush.verticalGradient(listOf(window.glow, window.accent, lerp(window.deep, window.accent, .5f)), 0f, s.height),
-                    alpha = .35f + .65f * on
+            val s = Size(w * .82f, size.height - rail * 2)
+            translate(x, rail) {
+                drawRect(if (chapel.dark) Color(0xFF39404A) else Color(0xFFD3D6D1), size = s)
+                if (on > 0f) drawRect(
+                    Brush.verticalGradient(listOf(lerp(window.glow, window.accent, .25f), window.accent, lerp(window.deep, window.accent, .5f)), 0f, s.height),
+                    size = s, alpha = .35f + .65f * on
                 )
+            }
+        }
+        // 창들을 위아래로 잡아 주는 나무 살. 구약과 신약 사이는 벽이다.
+        val wood = if (chapel.dark) Color(0xFF8A6D50) else Color(0xFFB98F60)
+        val old = 39 * w - w * .18f
+        for (y in listOf(0f, size.height - rail)) {
+            drawRect(wood, Offset(0f, y), Size(old, rail))
+            drawRect(wood, Offset(39 * w + gap, y), Size(size.width - 39 * w - gap - w * .18f, rail))
+        }
+    }
+}
+
+/** 예배당 앞에 거는 찬송가 번호판. 나무 틀에 흰 숫자판을 끼운다. */
+@Composable
+fun NumberBoard(number: Int, label: String, modifier: Modifier = Modifier, plate: Dp = 62.dp) {
+    val chapel = LocalChapel.current
+    val oak = rememberOak()
+    val density = LocalDensity.current
+    val digits = number.toString()
+    val margin = plate * .13f
+    val gap = 3.dp
+    Row(
+        modifier.semantics(mergeDescendants = true) { contentDescription = label }
+            .drawBehind {
+                drawHungShadow(chapel, size, 6.dp.toPx())
+                drawTimber(chapel, oak, Rect(0f, 0f, size.width, size.height), false)
+                // 숫자판이 끼워진 홈
+                val m = margin.toPx()
+                drawRect(Color(0xFF2A1D10).copy(alpha = .55f), Offset(m - 1.dp.toPx(), m - 1.5.dp.toPx()), Size(size.width - m * 2 + 2.dp.toPx(), size.height - m * 2 + 2.5.dp.toPx()))
+            }
+            .padding(margin),
+        horizontalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        digits.forEach { digit ->
+            Box(
+                Modifier.size(plate * .70f, plate).drawBehind {
+                    drawRect(if (chapel.dark) Color(0xFFE2D9C9) else Color(0xFFFCFBF7))
+                    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .10f), Color.Transparent), 0f, 5.dp.toPx()))
+                },
+                contentAlignment = Alignment.Center
+            ) {
+                // 판의 크기가 정해져 있으니 숫자도 판에 맞춘다.
+                val fs = with(density) { (plate * .80f).toSp() }
+                Text(digit.toString(), modifier = Modifier.clearAndSetSemantics {}, style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = fs, lineHeight = fs, color = Color(0xFF1D1B18)))
             }
         }
     }

@@ -68,7 +68,7 @@ import com.veritasbible.app.study.data.StudyMarkupLink
 import com.veritasbible.app.ui.chapel.Chapel
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.chapel.TitleLight
-import com.veritasbible.app.ui.chapel.drawShard
+import com.veritasbible.app.ui.chapel.drawSwatch
 import com.veritasbible.app.ui.chapel.legible
 import com.veritasbible.app.ui.chapel.missingKorean
 import com.veritasbible.app.ui.chapel.scriptureStyle
@@ -125,7 +125,7 @@ internal class PassageState {
 private class VersePlace(val index: Int, val origin: Offset, val layout: TextLayoutResult)
 
 /**
- * 본문 패널. 표시한 말은 글자 뒤로 유리빛이 비치고, 이은 말은 납선으로 잇는다.
+ * 본문 패널. 표시한 말은 글자 뒤에 색이 깔리고, 이은 말은 줄로 잇는다.
  *
  * 표시 위치는 `verse.text` 의 글자 번호라서 여기서는 글자 수가 바뀌는 다듬기를 하지 않는다.
  */
@@ -273,7 +273,7 @@ internal fun wordAt(words: List<Token>, offset: Int): Token? =
 private class LinkEnd(val areas: List<Rect>, val edge: Int, val light: Color)
 
 /**
- * 이은 두 말 사이의 납선.
+ * 이은 두 말 사이의 줄.
  *
  * 같은 줄이면 글자 아래로 얕게 돌고, 바로 아랫줄이면 줄 사이로 넘어간다.
  * 더 멀거나 절이 다르면 왼쪽 여백에 꺾쇠로 세워 본문을 가로지르지 않는다.
@@ -321,7 +321,7 @@ private fun DrawScope.under(chapel: Chapel, a: Rect, b: Rect, la: Color, lb: Col
     val p = Offset(if (near) l.center.x else l.right - fontPx * .16f, l.bottom)
     val q = Offset(if (near) r.center.x else r.left + fontPx * .16f, r.bottom)
     val y = maxOf(p.y, q.y) + fontPx * .46f
-    lead(chapel, Path().apply { moveTo(p.x, p.y); cubicTo(p.x + (q.x - p.x) * .22f, y, p.x + (q.x - p.x) * .78f, y, q.x, q.y) }, p, q, cl, cr)
+    tie(chapel, Path().apply { moveTo(p.x, p.y); cubicTo(p.x + (q.x - p.x) * .22f, y, p.x + (q.x - p.x) * .78f, y, q.x, q.y) }, p, q, cl, cr)
 }
 
 /** 위아래로 이웃한 줄: 윗말의 아랫날에서 아랫말의 윗날로. */
@@ -331,7 +331,7 @@ private fun DrawScope.between(chapel: Chapel, a: Rect, b: Rect, la: Color, lb: C
     val p = Offset(d.center.x.coerceIn(u.left + 4f, maxOf(u.left + 4f, u.right - 4f)), u.bottom)
     val q = Offset(u.center.x.coerceIn(d.left + 4f, maxOf(d.left + 4f, d.right - 4f)), d.top)
     val mid = (p.y + q.y) / 2
-    lead(chapel, Path().apply { moveTo(p.x, p.y); cubicTo(p.x, mid, q.x, mid, q.x, q.y) }, p, q, cu, cd)
+    tie(chapel, Path().apply { moveTo(p.x, p.y); cubicTo(p.x, mid, q.x, mid, q.x, q.y) }, p, q, cu, cd)
 }
 
 /** 멀리 떨어진 말: 왼쪽 여백에 세운 꺾쇠. 여러 줄이면 [lane] 만큼 비켜 선다. */
@@ -349,18 +349,18 @@ private fun DrawScope.bracket(chapel: Chapel, from: LinkEnd, to: LinkEnd, lane: 
         moveTo(x1, yu); lineTo(x0 + r, yu); quadraticTo(x0, yu, x0, yu + r)
         lineTo(x0, yd - r); quadraticTo(x0, yd, x0 + r, yd); lineTo(x1, yd)
     }
-    lead(chapel, path, Offset(x1, yu), Offset(x1, yd), up.light, down.light)
+    tie(chapel, path, Offset(x1, yu), Offset(x1, yd), up.light, down.light)
 }
 
-/** 빛깔이 한쪽에서 다른 쪽으로 옮아가는 납선과 양 끝의 땜. */
-private fun DrawScope.lead(chapel: Chapel, path: Path, p: Offset, q: Offset, cp: Color, cq: Color) {
+/** 빛깔이 한쪽에서 다른 쪽으로 옮아가는 줄과 양 끝의 매듭. */
+private fun DrawScope.tie(chapel: Chapel, path: Path, p: Offset, q: Offset, cp: Color, cq: Color) {
     val a = chapel.legible(cp, 3f)
     val b = chapel.legible(cq, 3f)
     val level = abs(p.y - q.y) < 1f
-    drawPath(path, chapel.stone.copy(alpha = .85f), style = Stroke(4.4.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(path, chapel.wall.copy(alpha = .85f), style = Stroke(4.4.dp.toPx(), cap = StrokeCap.Round))
     drawPath(path, if (level) Brush.horizontalGradient(listOf(a, b), p.x, q.x) else Brush.verticalGradient(listOf(a, b), minOf(p.y, q.y), maxOf(p.y, q.y)), style = Stroke(1.9.dp.toPx(), cap = StrokeCap.Round))
     for ((at, c) in listOf(p to a, q to b)) {
-        drawCircle(chapel.stone, 3.8.dp.toPx(), at)
+        drawCircle(chapel.wall, 3.8.dp.toPx(), at)
         drawCircle(c, 2.7.dp.toPx(), at)
     }
 }
@@ -370,7 +370,7 @@ private fun DrawScope.lead(chapel: Chapel, path: Path, p: Offset, q: Offset, cp:
 /** 본문 높이를 접고 펴는 일. 넓은 화면에는 없다. */
 internal class PassageFold(val folded: Boolean, val onToggle: () -> Unit, val onDrag: (Float) -> Unit, val onDragEnd: () -> Unit)
 
-/** 본문 아래로 튀어나온 돌 선반. 누르는 방식을 고르고, 끌면 본문 높이가 바뀐다. */
+/** 본문 아래로 튀어나온 나무 선반. 누르는 방식을 고르고, 끌면 본문 높이가 바뀐다. */
 @Composable
 internal fun PassageShelf(state: PassageState, markups: List<StudyMarkup>, range: String, fold: PassageFold?, modifier: Modifier = Modifier) {
     val chapel = LocalChapel.current
@@ -423,7 +423,7 @@ private fun PassageHint(state: PassageState, markups: List<StudyMarkup>) {
             used.forEach { type ->
                 val light = markLight(type)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Canvas(Modifier.size(11.dp, 13.dp)) { drawShard(light, type.hashCode(), chapel.lead) }
+                    Canvas(Modifier.size(11.dp, 13.dp)) { drawSwatch(light, type.hashCode()) }
                     Text(tr("mark_type_$type"), Modifier.padding(start = 7.dp), style = plain(13, chapel.soft))
                 }
             }

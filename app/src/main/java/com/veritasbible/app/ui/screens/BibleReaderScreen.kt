@@ -1,6 +1,5 @@
 package com.veritasbible.app.ui.screens
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -37,7 +36,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -49,7 +47,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -111,7 +108,7 @@ data class ReaderStudyRange(
     }
 }
 
-/** 창에서 빛이 번질 때의 움직임. 처음에 천천히 밝아지다가 길게 가라앉는다. */
+/** 유리가 맑아질 때의 움직임. 처음에 천천히 걷히다가 길게 가라앉는다. */
 private val DawnEasing = CubicBezierEasing(0.3f, 0f, 0.12f, 1f)
 
 private enum class Picker { NONE, BOOKS, CHAPTERS }
@@ -130,7 +127,7 @@ fun BibleReaderScreen(
     val chapel = chapelFor(themeName)
     val window = windows[bookId]
     ChapelTheme(chapel, window?.accent ?: chapel.soft) {
-        StoneRoom(modifier.fillMaxSize()) {
+        PlasterRoom(modifier.fillMaxSize()) {
             if (window == null) EmptyReader(viewModel) else ReaderRoom(viewModel, window, onStartStudy, onChromeVisible)
         }
     }
@@ -257,23 +254,19 @@ private fun ReaderRoom(
     // 다른 장을 열면 맨 위에서 시작하니 막대도 다시 보인다.
     LaunchedEffect(book, chapter) { chrome = true }
 
-    // 창: 책을 바꾸면 유리에 빛이 새로 들고, 장을 바꾸면 그 장의 유리로 옮겨 간다.
-    val glass by rememberGlass(window.bookId)
-    val pane = window.panes[(chapter - 1).coerceIn(0, window.panes.lastIndex)]
-    val mask = remember(glass, chapter) { glass?.mask { if (it == chapter) 1f else .66f } }
+    // 창: 책을 바꾸면 유리가 맑아지며 풍경이 드러나고, 장을 바꾸면 창 앞에서 자리를 조금 옮긴다.
+    val view by rememberView(window.bookId)
     val dawn = remember(window.bookId) { Animatable(0f) }
-    val travel = remember(window.bookId) { Animatable(0f) }
-    var from by remember(window.bookId) { mutableStateOf<Pane?>(null) }
-    var to by remember(window.bookId) { mutableStateOf(pane) }
-    LaunchedEffect(window.bookId, glass != null) {
-        if (glass != null) dawn.animateTo(1f, tween(1500, easing = DawnEasing))
+    val travel = remember(window.bookId) { Animatable(1f) }
+    var from by remember(window.bookId) { mutableIntStateOf(chapter) }
+    var to by remember(window.bookId) { mutableIntStateOf(chapter) }
+    LaunchedEffect(window.bookId, view != null) {
+        if (view != null) dawn.animateTo(1f, tween(1500, easing = DawnEasing))
     }
-    LaunchedEffect(window.bookId, chapter, glass != null) {
-        if (glass == null) return@LaunchedEffect
-        if (to != pane) { from = to; to = pane; travel.snapTo(0f); travel.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
-        else { from = null; travel.snapTo(0f); travel.animateTo(1f, tween(2100, delayMillis = 350, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(window.bookId, chapter) {
+        if (to != chapter) { from = to; to = chapter; travel.snapTo(0f); travel.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
     }
-    val camera: (Float) -> Rect = { aspect -> lerpRect(from?.let { paneCamera(it, aspect) } ?: wholeCamera(aspect), paneCamera(to, aspect), travel.value) }
+    val camera: (Float) -> Rect = { aspect -> lerpRect(chapterCamera(from, window.chapters, aspect), chapterCamera(to, window.chapters, aspect), travel.value) }
 
     fun tap(v: BibleVerse) {
         val a = anchor
@@ -301,7 +294,7 @@ private fun ReaderRoom(
         val under = bottom + if (picked.isEmpty()) 130.dp else maxOf(130.dp, with(density) { paletteHeight.toDp() } + 16.dp)
 
         if (wide) {
-            // 넓은 화면: 창은 왼쪽 벽에 서 있고, 빛이 오른쪽 본문 위로 지나간다.
+            // 넓은 화면: 창은 왼쪽 벽에 있고, 볕이 오른쪽 본문 위로 지나간다.
             // 눕힌 휴대폰처럼 낮은 화면에서는 창만 두고 책 이름은 위 막대에 적는다.
             val low = maxHeight < 520.dp
             val paneWidth = if (low) (maxWidth * 0.32f).coerceAtLeast(230.dp) else (maxWidth * 0.40f).coerceIn(290.dp, 480.dp)
@@ -309,19 +302,18 @@ private fun ReaderRoom(
             val winTop = top + if (low) 14.dp else 26.dp
             val tallest = maxHeight - winTop - bottom - if (low) 26.dp else 184.dp + NavHeight
             val winWidth = minOf(paneWidth - 44.dp, tallest * 0.86f)
-            val winHeight = minOf(tallest, winWidth * 2.1f)
-            val light = rememberLight(glass, to, winHeight / winWidth)
+            val winHeight = minOf(tallest, winWidth * 1.7f)
+            val sash = remember(winHeight / winWidth) { Sash.plain(winHeight / winWidth) }
+            val light = remember(sash) { sashLight(sash, winHeight / winWidth) }
             Canvas(Modifier.fillMaxSize()) {
-                if (light != null) {
-                    val at = Offset(38.dp.toPx(), (winTop + winHeight).toPx())
-                    drawSpill(chapel, light, at, winWidth.toPx() * .94f, 330.dp.toPx(), .9f, .9f * dawn.value)
-                    // 옆 벽으로 비껴든 빛. 본문 자리라 옅게 둔다.
-                    drawCast(chapel, light, Rect(paneWidth.toPx() * .96f, 0f, size.width, size.height * .82f), (if (chapel.dark) .52f else .24f) * dawn.value)
-                }
+                val at = Offset(38.dp.toPx(), (winTop + winHeight).toPx())
+                drawSpill(chapel, light, at, winWidth.toPx() * .94f, 360.dp.toPx(), .7f, dawn.value)
+                // 옆벽에 비껴든 볕. 본문 뒤로 넓게 퍼진다.
+                drawSpill(chapel, light, Offset(paneWidth.toPx() * 1.02f, 0f), size.width - paneWidth.toPx() * 1.08f, size.height * .92f, .34f, .72f * dawn.value, aloft = true)
             }
             val standing = @Composable {
                 ChapelWindow(
-                    glass, window, mask, camera, inset = 13f, k = .84f, reveal = { dawn.value }, origin = pane.center,
+                    view, sash, frame = 12.dp, camera = camera, reveal = { dawn.value },
                     modifier = Modifier.offset(30.dp, winTop).size(winWidth, winHeight)
                         .clickable(role = Role.Button) { picker = Picker.CHAPTERS }
                         .semantics { contentDescription = name }
@@ -331,7 +323,7 @@ private fun ReaderRoom(
             if (!low) ChapterTitle(
                 window, name, chapter, accent, readChapters[window.bookId].orEmpty().contains(chapter),
                 onBook = { picker = Picker.BOOKS }, onChapter = { picker = Picker.CHAPTERS },
-                modifier = Modifier.offset(30.dp, winTop + winHeight + 14.dp).width(winWidth)
+                modifier = Modifier.offset(30.dp, winTop + winHeight + 22.dp).width(winWidth)
             )
             // 올라간 본문은 상태 막대와 단추에 닿기 전에 벽 속으로 스러진다.
             val fade = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
@@ -360,17 +352,18 @@ private fun ReaderRoom(
                 standing()
             } else ReaderBar(Modifier.align(Alignment.TopEnd).padding(top = top + 10.dp, end = 26.dp), "", 0f, chapel, onBook = { picker = Picker.BOOKS }, onType = { showType = true })
         } else {
-            val winWidth = minOf(maxWidth - 32.dp, 560.dp)
-            val winHeight = minOf(maxHeight * 0.55f, winWidth * 1.42f)
-            val winTop = top + 6.dp
+            val winWidth = minOf(maxWidth - 40.dp, 560.dp)
+            // 단추 둘은 창 위 벽에 놓는다.
+            val winTop = top + 54.dp
+            val winHeight = minOf(maxHeight * 0.44f, winWidth * 1.08f)
             val left = (maxWidth - winWidth) / 2
-            val headHeight = winTop + winHeight + 146.dp
-            val light = rememberLight(glass, to, winHeight / winWidth)
+            val headHeight = winTop + winHeight + 132.dp
+            val sash = remember(winHeight / winWidth) { Sash.plain(winHeight / winWidth) }
+            val light = remember(sash) { sashLight(sash, winHeight / winWidth) }
             Canvas(Modifier.fillMaxSize()) {
-                if (light == null) return@Canvas
                 val y = (winTop + winHeight).toPx() - scroll.value
-                val length = 620.dp.toPx()
-                if (y + length > 0f) drawSpill(chapel, light, Offset((left + 14.dp).toPx(), y), (winWidth - 28.dp).toPx(), length, slant * .8f, (if (chapel.dark) .96f else .74f) * dawn.value)
+                val length = 600.dp.toPx()
+                if (y + length > 0f) drawSpill(chapel, light, Offset((left + 11.dp).toPx(), y), (winWidth - 22.dp).toPx(), length, slant * .8f, dawn.value)
             }
             if (laidOut || !resuming) Scripture(
                 passages, list, layouts, mode, fontSize, accent, pickedIds, ::tap, diglot = false,
@@ -378,7 +371,7 @@ private fun ReaderRoom(
                 head = {
                     Box(Modifier.fillMaxWidth().height(headHeight)) {
                         ChapelWindow(
-                            glass, window, mask, camera, inset = 11f, k = .80f, reveal = { dawn.value }, origin = pane.center,
+                            view, sash, frame = 11.dp, camera = camera, reveal = { dawn.value },
                             modifier = Modifier.offset(left, winTop).size(winWidth, winHeight)
                                 .clickable(role = Role.Button) { picker = Picker.CHAPTERS }
                                 .semantics { contentDescription = name }
@@ -421,17 +414,6 @@ private fun ReaderRoom(
             onClose = { picker = Picker.NONE }
         )
     }
-}
-
-/** 창에서 벽으로 비껴든 빛. 본문 뒤라 글이 묻히지 않게 옅다. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCast(chapel: Chapel, light: androidx.compose.ui.graphics.ImageBitmap, area: Rect, strength: Float) {
-    drawSpill(chapel, light, Offset(area.left, area.top), area.width, area.height, .28f, strength, aloft = true)
-}
-
-@Composable
-private fun rememberLight(glass: GlassPicture?, pane: Pane, aspect: Float): androidx.compose.ui.graphics.ImageBitmap? {
-    val dark = LocalChapel.current.dark
-    return remember(glass, pane, aspect, dark) { glass?.let { blurredLight(it, paneCamera(pane, aspect), dark) } }
 }
 
 /** 목록이 맨 위에서 얼마나 내려왔는지(px). 지나간 항목의 높이를 기억해 더한다. */
@@ -519,7 +501,7 @@ private fun Scripture(
     }
 }
 
-/** 책 이름과 장 번호. 떨어진 빛 위에 놓인다. */
+/** 책 이름과, 번호판에 건 장 번호. 벽에 비친 볕 위에 놓인다. */
 @Composable
 private fun ChapterTitle(
     window: BookWindow, name: String, chapter: Int, accent: Color, read: Boolean,
@@ -542,20 +524,20 @@ private fun ChapterTitle(
             }
         }
         val label = trf(if (read) "gallery_chapter_read_a11y" else "gallery_chapter_a11y", chapter)
-        Text(
-            chapter.toString(),
-            style = TextStyle(fontFamily = TitleLight, fontWeight = FontWeight.ExtraLight, fontSize = 118.sp, lineHeight = 122.sp, letterSpacing = (-5).sp, color = chapel.ink, textAlign = TextAlign.End),
-            modifier = Modifier.clickable(role = Role.Button, onClickLabel = tr("reader_choose_chapter"), onClick = onChapter)
-                .testTag("chapter_selector_card").semantics { contentDescription = label }
+        // 글자를 크게 쓰면 번호판도 조금 커진다. 세 자리까지 책 이름을 밀어내지 않는 만큼만.
+        val plate = if (chapter > 99) 48.dp else 54.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.15f)
+        NumberBoard(
+            chapter, label, plate = plate,
+            modifier = Modifier.padding(bottom = 20.dp).clickable(role = Role.Button, onClickLabel = tr("reader_choose_chapter"), onClick = onChapter).testTag("chapter_selector_card")
         )
     }
 }
 
-/** 그림만 있는 단추. [veil] 만큼 돌빛을 뒤에 깔아, 창 위를 지날 때도 묻히지 않는다. */
+/** 그림만 있는 단추. [veil] 만큼 벽빛을 뒤에 깔아, 창 위를 지날 때도 묻히지 않는다. */
 @Composable
 private fun GlyphButton(glyph: Glyph, label: String, chapel: Chapel, veil: Float, modifier: Modifier, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = modifier.semantics { contentDescription = label }.drawBehind {
-        if (veil > 0f) drawCircle(Brush.radialGradient(0f to chapel.stone.copy(alpha = .82f * veil), .55f to chapel.stone.copy(alpha = .66f * veil), 1f to chapel.stone.copy(alpha = 0f), radius = size.minDimension * .72f), size.minDimension * .72f)
+        if (veil > 0f) drawCircle(Brush.radialGradient(0f to chapel.wall.copy(alpha = .82f * veil), .55f to chapel.wall.copy(alpha = .66f * veil), 1f to chapel.wall.copy(alpha = 0f), radius = size.minDimension * .72f), size.minDimension * .72f)
     }) { ChapelGlyph(glyph, chapel.ink) }
 }
 
@@ -565,7 +547,7 @@ private fun ReaderBar(
     onBook: () -> Unit, onType: () -> Unit
 ) {
     Box(modifier.drawBehind {
-        if (solid > 0f) drawRect(Brush.verticalGradient(0f to chapel.stone.copy(alpha = solid), .78f to chapel.stone.copy(alpha = .97f * solid), 1f to chapel.stone.copy(alpha = 0f)))
+        if (solid > 0f) drawRect(Brush.verticalGradient(0f to chapel.wall.copy(alpha = solid), .78f to chapel.wall.copy(alpha = .97f * solid), 1f to chapel.wall.copy(alpha = 0f)))
     }.padding(top = topInset, start = startInset).height(66.dp)) {
         if (topInset > 0.dp || title.isNotEmpty()) {
             GlyphButton(Glyph.WINDOW, tr("reader_choose_book"), chapel, veil * (1f - solid), Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 2.dp).testTag("reader_open_gallery"), onBook)
@@ -582,7 +564,7 @@ private fun ReaderBar(
     }
 }
 
-/** 장의 끝: 이 장의 유리에 불을 켜고, 다음 장의 창으로 건너간다. */
+/** 장의 끝: 이 장의 유리가 맑아지고, 다음 장의 창으로 건너간다. */
 @Composable
 private fun ChapterEnd(viewModel: BibleViewModel, window: BookWindow, chapter: Int, read: Set<Int>, accent: Color) {
     val chapel = LocalChapel.current
@@ -594,12 +576,11 @@ private fun ChapterEnd(viewModel: BibleViewModel, window: BookWindow, chapter: I
     val lit = chapter in read
     val next = remember(window.bookId, chapter, catalog, chapters) { viewModel.neighbour(1) }
     val previous = remember(window.bookId, chapter, catalog, chapters) { viewModel.neighbour(-1) }
-    val glass by rememberGlass(window.bookId, thumb = true)
-    val glow by animateFloatAsState(if (lit) 1f else 0f, tween(900, easing = DawnEasing), label = "lit")
-    val mask = remember(glass, read, (glow * 24).toInt()) { glass?.mask { if (it == chapter) .22f + .78f * glow else if (it in read) .85f else .22f } }
+    val view by rememberView(window.bookId, thumb = true)
+    val clearing by animateFloatAsState(if (lit) 1f else 0f, tween(1100, easing = DawnEasing), label = "clearing")
     Column(Modifier.fillMaxWidth().padding(top = 40.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ChapelWindow(glass, window, mask, ::wholeCamera, Modifier.width(92.dp).aspectRatio(.62f), inset = 5f)
+            ChapelWindow(view, window.sash, Modifier.width(96.dp).aspectRatio(.66f), frame = 5.dp, clear = { if (it == chapter) clearing else if (it in read) 1f else 0f })
             Spacer(Modifier.width(20.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -608,7 +589,7 @@ private fun ChapterEnd(viewModel: BibleViewModel, window: BookWindow, chapter: I
                 )
                 Text(trf("reader_stayed", seconds / 60, seconds % 60), style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, lineHeight = 20.sp, color = chapel.soft))
                 Spacer(Modifier.height(12.dp))
-                StoneButton(tr(if (lit) "reader_mark_unread" else "reader_mark_read"), accent, primary = !lit, Modifier.testTag("mark_chapter_read")) {
+                ChapelButton(tr(if (lit) "reader_mark_unread" else "reader_mark_read"), accent, primary = !lit, Modifier.testTag("mark_chapter_read")) {
                     viewModel.setChapterRead(window.bookId, chapter, !lit)
                 }
             }
@@ -616,15 +597,11 @@ private fun ChapterEnd(viewModel: BibleViewModel, window: BookWindow, chapter: I
         Spacer(Modifier.height(36.dp))
         next?.let { (entry, c) ->
             val w = windows[entry.bookId] ?: return@let
-            val g by rememberGlass(entry.bookId, thumb = entry.bookId != window.bookId)
+            val ahead by rememberView(entry.bookId, thumb = entry.bookId != window.bookId)
             val label = if (english) "${entry.en} $c" else "${entry.ko} ${c}장"
-            val pane = w.panes[(c - 1).coerceIn(0, w.panes.lastIndex)]
             Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { viewModel.goTo(entry.ko, c) }.testTag("next_chapter")) {
-                Canvas(Modifier.fillMaxWidth().height(148.dp)) {
-                    drawRect(Color.Black.copy(alpha = .8f))
-                    g?.let { drawGlass(it, null, cameraFor(pane.center, .92f, size.height / size.width), size) }
-                    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .35f), Color.Transparent, Color.Black.copy(alpha = .15f))))
-                }
+                ChapelWindow(ahead, NextSash, Modifier.fillMaxWidth().height(156.dp), frame = 8.dp, camera = { chapterCamera(c, w.chapters, it, .94f) })
+                Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("reader_next"), style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft))
                     Spacer(Modifier.width(10.dp))
@@ -642,6 +619,9 @@ private fun ChapterEnd(viewModel: BibleViewModel, window: BookWindow, chapter: I
     }
 }
 
+/** 다음 장으로 건너가는 옆으로 긴 창. */
+private val NextSash = Sash.grid(4, 2)
+
 /** 본문이 아직 없을 때. */
 @Composable
 private fun EmptyReader(viewModel: BibleViewModel) {
@@ -657,7 +637,7 @@ private fun EmptyReader(viewModel: BibleViewModel) {
             Text(if (downloading) status else tr("reader_no_data_desc"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft, textAlign = TextAlign.Center)
             Spacer(Modifier.height(20.dp))
             if (downloading) LinearProgressIndicator(progress = { progress }, modifier = Modifier.width(220.dp))
-            else StoneButton(tr("reader_load_data_btn"), MaterialTheme.colorScheme.primary, true, Modifier.testTag("reader_inline_download_button")) { viewModel.downloadBibleData() }
+            else ChapelButton(tr("reader_load_data_btn"), MaterialTheme.colorScheme.primary, true, Modifier.testTag("reader_inline_download_button")) { viewModel.downloadBibleData() }
         }
     }
 }

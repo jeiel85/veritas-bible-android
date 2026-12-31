@@ -40,8 +40,9 @@ import com.veritasbible.app.study.data.StudyMarkupLink
 import com.veritasbible.app.study.data.StudyObservation
 import com.veritasbible.app.study.data.StudySession
 import com.veritasbible.app.ui.chapel.LocalChapel
+import com.veritasbible.app.ui.chapel.drawSmallPane
 import com.veritasbible.app.ui.chapel.legible
-import com.veritasbible.app.ui.screens.StoneButton
+import com.veritasbible.app.ui.screens.ChapelButton
 import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 
@@ -66,7 +67,7 @@ internal fun ObservationPanel(session: StudySession, viewModel: StudyViewModel) 
             Spacer(Modifier.height(16.dp))
             CarvedArea(tr("study_observation_input_label"), draft, { draft = it }, tag = "study_observation_input", hint = tr("study_observation_input_hint"), lines = 3)
             Spacer(Modifier.height(12.dp))
-            StoneButton(tr("study_observation_add"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_observation_add"), enabled = draft.isNotBlank()) {
+            ChapelButton(tr("study_observation_add"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_observation_add"), enabled = draft.isNotBlank()) {
                 viewModel.addObservation(session.id, draft)
                 draft = ""
             }
@@ -76,7 +77,7 @@ internal fun ObservationPanel(session: StudySession, viewModel: StudyViewModel) 
     }
 }
 
-/** 물음 하나. 답이 있으면 왼쪽 창에 불이 들고, 누르면 그 자리에서 쓴다. */
+/** 물음 하나. 답이 있으면 왼쪽 창이 맑아지고, 누르면 그 자리에서 쓴다. */
 @Composable
 private fun Question(sessionId: String, key: String, existing: StudyObservation?, open: Boolean, onOpen: () -> Unit, viewModel: StudyViewModel) {
     val chapel = LocalChapel.current
@@ -93,7 +94,7 @@ private fun Question(sessionId: String, key: String, existing: StudyObservation?
                 .clickable(role = Role.Button, onClickLabel = tr(if (open) "common_close" else if (answer.isBlank()) "common_answer" else "common_edit"), onClick = onOpen)
                 .semantics { stateDescription = state }.padding(vertical = 10.dp)
         ) {
-            Canvas(Modifier.padding(top = 1.dp).size(18.dp, 27.dp)) { drawLancet(chapel, light, lit) }
+            Canvas(Modifier.padding(top = 1.dp).size(18.dp, 27.dp)) { drawSmallPane(chapel, light, lit) }
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
                 Text(question, style = serif(17, if (answer.isBlank()) chapel.soft else chapel.ink, bold = answer.isNotBlank()))
                 if (answer.isNotBlank() && !open) Text(answer, Modifier.padding(top = 4.dp), style = serif(16, chapel.ink, line = 1.7f))
@@ -103,7 +104,7 @@ private fun Question(sessionId: String, key: String, existing: StudyObservation?
             Column(Modifier.padding(start = 34.dp, bottom = 14.dp)) {
                 CarvedArea("", draft, { draft = it }, Modifier.semantics { contentDescription = question }, tag = "study_observation_template_input_$key")
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StoneButton(tr("common_save"), light, true) {
+                    ChapelButton(tr("common_save"), light, true) {
                         viewModel.saveObservationTemplate(sessionId, key, question, draft)
                         onOpen()
                     }
@@ -134,7 +135,7 @@ private fun FreeNote(note: StudyObservation, viewModel: StudyViewModel) {
 /** 고치던 것을 저장하거나 그만두는 두 단추. */
 @Composable
 internal fun EditButtons(onSave: () -> Unit, onCancel: () -> Unit) = Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-    StoneButton(tr("common_save"), MaterialTheme.colorScheme.primary, true, onClick = onSave)
+    ChapelButton(tr("common_save"), MaterialTheme.colorScheme.primary, true, onClick = onSave)
     TextButton(onCancel, Modifier.padding(start = 6.dp)) { Text(tr("common_cancel")) }
 }
 
@@ -168,7 +169,7 @@ internal fun MarkupPanel(session: StudySession, verses: List<BibleVerse>, viewMo
         part("head") {
             PanelTitle(tr("study_markup_section_title"), tr("study_markup_section_desc"))
             Spacer(Modifier.height(16.dp))
-            StoneButton(tr("study_markup_add"), light, true, Modifier.fillMaxWidth().testTag("study_markup_add_button"), enabled = verses.isNotEmpty()) { adding = true }
+            ChapelButton(tr("study_markup_add"), light, true, Modifier.fillMaxWidth().testTag("study_markup_add_button"), enabled = verses.isNotEmpty()) { adding = true }
         }
         if (markups.isEmpty()) part("none", top = 18.dp) { Quiet(tr("study_markup_empty")) }
         parts(markups, { it.id }, top = 6.dp) { MarkRow(it, { memoOf = it.id }, { typeOf = it }) { deleting = it } }
@@ -184,7 +185,7 @@ internal fun MarkupPanel(session: StudySession, verses: List<BibleVerse>, viewMo
             if (ends.isEmpty()) Quiet(tr(if (subjectVerb) "study_structure_no_verbs" else "study_markup_empty"), Modifier.padding(vertical = 6.dp))
             else MarkupChips(ends, setOfNotNull(pickedTo), false, "study_structure_to") { to = if (to == it) null else it }
             Spacer(Modifier.height(16.dp))
-            StoneButton(tr("study_structure_link_save"), light, true, Modifier.fillMaxWidth().testTag("study_structure_link_save"), enabled = pickedFrom != null && pickedTo != null && pickedFrom != pickedTo) {
+            ChapelButton(tr("study_structure_link_save"), light, true, Modifier.fillMaxWidth().testTag("study_structure_link_save"), enabled = pickedFrom != null && pickedTo != null && pickedFrom != pickedTo) {
                 if (pickedFrom != null && pickedTo != null) {
                     viewModel.addMarkupLink(session.id, pickedFrom, pickedTo, type)
                     from = null
@@ -257,7 +258,7 @@ private fun MarkRow(markup: StudyMarkup, onMemo: () -> Unit, onType: () -> Unit,
     }
 }
 
-/** 이은 두 말. 본문의 납선을 곧게 펴 놓은 모습이다. */
+/** 이은 두 말. 본문의 이음줄을 곧게 펴 놓은 모습이다. */
 @Composable
 private fun LinkRow(link: StudyMarkupLink, byId: Map<String, StudyMarkup>, onDelete: () -> Unit) {
     val chapel = LocalChapel.current
@@ -373,8 +374,8 @@ private fun DivisionStrip(verses: List<BibleVerse>, divisions: List<StudyDivisio
             val x = gap + unit * span.first
             val w = unit * (span.last - span.first + 1)
             drawRect(Brush.verticalGradient(listOf(lerp(tone, Color.White, .35f), tone, lerp(tone, Color.Black, .25f))), Offset(x, gap), Size(w, size.height - gap * 2))
-            drawRect(chapel.lead, Offset(x + w - gap / 2, 0f), Size(gap, size.height))
-            drawRect(chapel.lead, Offset(x - gap / 2, 0f), Size(gap, size.height))
+            drawRect(chapel.line, Offset(x + w - gap / 2, 0f), Size(gap, size.height))
+            drawRect(chapel.line, Offset(x - gap / 2, 0f), Size(gap, size.height))
         }
     }
 }

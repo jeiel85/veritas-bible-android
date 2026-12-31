@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -26,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -54,10 +54,10 @@ import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 import kotlin.math.roundToInt
 
-/** 읽은 장은 환하게, 아직인 장은 저녁 유리처럼. */
-fun readLevel(read: Set<Int>): (Int) -> Float = { if (it in read) 1f else 0.40f }
+/** 읽은 장의 유리는 맑고, 아직인 장은 뿌옇다. */
+fun readLevel(read: Set<Int>): (Int) -> Float = { if (it in read) 1f else 0f }
 
-/** 책과 장을 고르는 곳. 회랑에서 창을 고르면 그 창 앞에 서고, 유리 조각을 누르면 그 장이 열린다. */
+/** 책과 장을 고르는 곳. 벽에 늘어선 창 가운데 하나를 고르면 그 창 앞에 서고, 유리 한 칸을 누르면 그 장이 열린다. */
 @Composable
 fun WindowGallery(
     catalog: List<BookCatalogEntry>,
@@ -72,7 +72,7 @@ fun WindowGallery(
     BackHandler { if (standing != 0 && !startAtBook) standing = 0 else onClose() }
     val windows = rememberWindows()
     val list = rememberLazyListState()
-    StoneRoom(Modifier.fillMaxSize()) {
+    PlasterRoom(Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = standing,
             transitionSpec = {
@@ -82,7 +82,7 @@ fun WindowGallery(
             },
             label = "gallery"
         ) { book ->
-            if (book == 0) Corridor(catalog, windows, readChapters, currentBook, list, onPick = { standing = it }, onClose = onClose)
+            if (book == 0) AllWindows(catalog, windows, readChapters, currentBook, list, onPick = { standing = it }, onClose = onClose)
             else {
                 val entry = catalog.firstOrNull { it.bookId == book }
                 val window = windows[book]
@@ -96,7 +96,7 @@ fun WindowGallery(
 }
 
 @Composable
-private fun Corridor(
+private fun AllWindows(
     catalog: List<BookCatalogEntry>,
     windows: Map<Int, BookWindow>,
     readChapters: Map<Int, Set<Int>>,
@@ -114,7 +114,7 @@ private fun Corridor(
         val room = maxWidth - side * 2
         val columns = ((room + gap) / ((if (maxWidth >= 700.dp) 128.dp else 92.dp) + gap)).toInt().coerceIn(2, 8)
         val cell = (room - gap * (columns - 1)) / columns
-        val stretches = remember(columns) { corridor(columns) }
+        val stretches = remember(columns) { wallsOf(columns) }
         // 처음 들어오면 지금 읽는 책의 창 앞에 선다.
         LaunchedEffect(Unit) {
             val at = stretches.indexOfFirst { it is Stretch.Windows && currentBook in it.books }
@@ -158,7 +158,7 @@ private fun Corridor(
                             val window = windows[id]
                             val entry = byId[id]
                             if (window != null && entry != null) Box(Modifier.width(cell)) {
-                                CorridorWindow(entry, window, readChapters[id].orEmpty(), id == currentBook, english) { onPick(id) }
+                                WallWindow(entry, window, readChapters[id].orEmpty(), id == currentBook, english) { onPick(id) }
                             }
                         }
                     }
@@ -170,8 +170,8 @@ private fun Corridor(
         val walked by remember { derivedStateOf { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / 160f).coerceAtMost(1f) } }
         Spacer(Modifier.fillMaxWidth().height(top + 104.dp).drawBehind {
             val rest = (top + 20.dp).toPx()
-            drawRect(Brush.verticalGradient(0f to chapel.stone.copy(alpha = .94f), .6f to chapel.stone.copy(alpha = .7f), 1f to chapel.stone.copy(alpha = 0f), endY = rest), size = Size(size.width, rest))
-            if (walked > 0f) drawRect(Brush.verticalGradient(0f to chapel.stone, .56f to chapel.stone.copy(alpha = .94f), 1f to chapel.stone.copy(alpha = 0f)), alpha = walked)
+            drawRect(Brush.verticalGradient(0f to chapel.wall.copy(alpha = .94f), .6f to chapel.wall.copy(alpha = .7f), 1f to chapel.wall.copy(alpha = 0f), endY = rest), size = Size(size.width, rest))
+            if (walked > 0f) drawRect(Brush.verticalGradient(0f to chapel.wall, .56f to chapel.wall.copy(alpha = .94f), 1f to chapel.wall.copy(alpha = 0f)), alpha = walked)
         })
         IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.room).padding(8.dp)) {
             Icon(Icons.Rounded.Close, tr("common_close"), tint = chapel.ink)
@@ -180,10 +180,10 @@ private fun Corridor(
 }
 
 @Composable
-private fun CorridorWindow(entry: BookCatalogEntry, window: BookWindow, read: Set<Int>, here: Boolean, english: Boolean, onClick: () -> Unit) {
+private fun WallWindow(entry: BookCatalogEntry, window: BookWindow, read: Set<Int>, here: Boolean, english: Boolean, onClick: () -> Unit) {
     val chapel = LocalChapel.current
-    val glass by rememberGlass(window.bookId, thumb = true)
-    val mask = remember(glass, read) { glass?.mask(readLevel(read)) }
+    val view by rememberView(window.bookId, thumb = true)
+    val clear = remember(read) { readLevel(read) }
     val name = if (english) entry.en else entry.ko
     val label = trf("gallery_window_a11y", name, window.chapters, read.size)
     Column(
@@ -193,18 +193,16 @@ private fun CorridorWindow(entry: BookCatalogEntry, window: BookWindow, read: Se
             .testTag("window_${window.bookId}"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ChapelWindow(
-            glass, window, mask, camera = ::wholeCamera, inset = 5f,
-            modifier = Modifier.fillMaxWidth().aspectRatio(0.62f)
-        )
-        // 창턱 아래로 떨어진 빛
+        ChapelWindow(view, window.sash, Modifier.fillMaxWidth().aspectRatio(0.66f), frame = 4.5.dp, clear = clear)
+        // 창 아래 벽에 비친 볕. 지금 읽는 책의 창은 볕에 그 책의 빛깔이 돈다.
         Box(
             Modifier.fillMaxWidth().height(20.dp).drawBehind {
                 val shape = Path().apply {
-                    moveTo(size.width * .06f, 0f); lineTo(size.width * .94f, 0f)
-                    lineTo(size.width * 1.02f, size.height); lineTo(size.width * .14f, size.height); close()
+                    moveTo(size.width * .08f, 0f); lineTo(size.width * .92f, 0f)
+                    lineTo(size.width * 1.02f, size.height); lineTo(size.width * .18f, size.height); close()
                 }
-                drawPath(shape, Brush.verticalGradient(listOf(window.glow.copy(alpha = if (here) .70f else if (chapel.dark) .30f else .55f), Color.Transparent)))
+                val light = if (here) window.accent.copy(alpha = .62f) else chapel.sun.copy(alpha = chapel.sunStrength * .8f)
+                drawPath(shape, Brush.verticalGradient(listOf(light, light.copy(alpha = 0f))))
             }
         )
         Text(
@@ -218,7 +216,7 @@ private fun CorridorWindow(entry: BookCatalogEntry, window: BookWindow, read: Se
     }
 }
 
-/** 창 하나 앞에 선 화면. 유리 조각마다 장 번호가 있다. */
+/** 창 하나 앞에 선 화면. 유리 칸마다 장 번호가 있다. */
 @Composable
 private fun BeforeWindow(
     entry: BookCatalogEntry, window: BookWindow, read: Set<Int>, here: Int,
@@ -226,11 +224,17 @@ private fun BeforeWindow(
 ) {
     val chapel = LocalChapel.current
     val english = isEnglishUi()
-    val glass by rememberGlass(window.bookId)
-    val mask = remember(glass, read, here) { glass?.mask { if (it in read || it == here) 1f else .46f } }
-    val spill = remember(glass, chapel.dark) { glass?.let { blurredLight(it, wholeCamera(1.4f), chapel.dark) } }
+    val view by rememberView(window.bookId)
+    val clear = remember(read) { readLevel(read) }
+    // 칸이 잘면 볕이 점무늬로 보이므로 큰 칸 몇 개로 뭉뚱그린다.
+    val light = remember(window, read) {
+        if (window.chapters <= 36) sashLight(window.sash, 1.2f, clear)
+        else sashLight(Sash.plain(1.2f), 1.2f) { read.size.toFloat() / window.chapters }
+    }
     val slant = rememberSunSlant()
     val density = LocalDensity.current
+    val mark = chapel.legible(window.accent)
+    val onMark = if (contrastOf(chapel.wall, mark) >= contrastOf(Color.White, mark)) chapel.wall else Color.White
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.room),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -248,38 +252,33 @@ private fun BeforeWindow(
             IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, tr("common_close"), tint = chapel.ink) }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            val room = maxHeight - 56.dp
-            val w = minOf(maxWidth - 32.dp, room * 0.66f, 620.dp)
+            val room = maxHeight - 64.dp
+            val w = minOf(maxWidth - 36.dp, room * 0.66f, 620.dp)
             val h = minOf(room, w * 1.52f)
-            val inset = 12f
-            val insetPx = with(density) { inset.dp.toPx() }
-            val winPx = with(density) { Size(w.toPx(), h.toPx()) }
-            val inner = Size(winPx.width - insetPx * 2, winPx.height - insetPx * 2)
-            val camera: Rect = wholeCamera(inner.height / inner.width)
-            val left = (constraints.maxWidth - winPx.width) / 2
-            if (spill != null) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                drawSpill(chapel, spill, Offset(left + insetPx, winPx.height), inner.width, 260.dp.toPx(), slant, .8f)
+            val frame = 10.dp
+            val frameAt = with(density) { frame.toPx() }
+            val win = with(density) { Size(w.toPx(), h.toPx()) }
+            val inner = Size(win.width - frameAt * 2, win.height - frameAt * 2)
+            val left = (constraints.maxWidth - win.width) / 2
+            Canvas(Modifier.fillMaxSize()) {
+                drawSpill(chapel, light, Offset(left + frameAt, win.height), inner.width, 300.dp.toPx(), slant, .9f)
             }
             Box(Modifier.size(w, h)) {
                 ChapelWindow(
-                    glass, window, mask, camera = { camera }, inset = inset, k = .78f,
-                    modifier = Modifier.fillMaxSize().testTag("chapter_window").pointerInput(glass) {
+                    view, window.sash, frame = frame, clear = clear,
+                    modifier = Modifier.fillMaxSize().testTag("chapter_window").pointerInput(window) {
                         detectTapGestures { at ->
-                            val x = (at.x - insetPx) / inner.width
-                            val y = (at.y - insetPx) / inner.height
-                            if (x in 0f..1f && y in 0f..1f) glass?.let { g ->
-                                val c = g.chapterAt(camera.left + x * camera.width, camera.top + y * camera.height)
-                                if (c in 1..window.chapters) onChapter(c)
-                            }
+                            val chapter = window.sash.paneAt((at.x - frameAt) / inner.width, (at.y - frameAt) / inner.height)
+                            if (chapter > 0) onChapter(chapter)
                         }
                     }
                 )
-                window.panes.forEachIndexed { i, pane ->
+                window.sash.panes.forEachIndexed { i, pane ->
                     val chapter = i + 1
-                    val r = pane.radius / camera.width * inner.width
-                    val cx = insetPx + (pane.center.x - camera.left) / camera.width * inner.width
-                    val cy = insetPx + (pane.center.y - camera.top) / camera.height * inner.height
-                    val fs = with(density) { (r * 0.92f).toDp().value }.coerceIn(10.5f, 30f)
+                    val cx = frameAt + pane.center.x * inner.width
+                    val cy = frameAt + pane.center.y * inner.height
+                    val room = minOf(pane.width * inner.width, pane.height * inner.height)
+                    val fs = with(density) { (room * .44f).toDp().value }.coerceIn(11f, 34f)
                     val lit = chapter in read
                     val label = trf(if (lit) "gallery_chapter_read_a11y" else "gallery_chapter_a11y", chapter)
                     Box(
@@ -293,19 +292,19 @@ private fun BeforeWindow(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (chapter == here) Box(Modifier.fillMaxSize().drawBehind {
-                            drawCircle(Color.Black.copy(alpha = .42f), radius = (fs * .95f).dp.toPx().coerceAtMost(size.width / 2))
-                            drawCircle(Color.White, radius = (fs * .95f).dp.toPx().coerceAtMost(size.width / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
-                        }) else Box(Modifier.fillMaxSize().drawBehind {
-                            // 흰 유리 위에서도 숫자가 보이게 뒤를 살짝 눌러 준다.
-                            val r = (fs * 1.05f).dp.toPx()
-                            drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = .28f), .5f to Color.Black.copy(alpha = .19f), 1f to Color.Transparent, center = center, radius = r), r)
+                        // 읽던 장에는 빛깔이 찬 칸을, 맑은 유리에는 숫자가 보일 만큼의 그늘을 뒤에 둔다.
+                        val on = chapter == here
+                        if (on || lit) Box(Modifier.fillMaxSize().drawBehind {
+                            val r = (fs * .98f).dp.toPx().coerceAtMost(size.width / 2)
+                            if (on) drawCircle(mark, r)
+                            else drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = .32f), .55f to Color.Black.copy(alpha = .17f), 1f to Color.Transparent, center = center, radius = r), r)
                         })
                         Text(
                             chapter.toString(),
                             style = TextStyle(
                                 fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = with(density) { fs.dp.toSp() },
-                                color = Color.White, shadow = Shadow(Color.Black.copy(alpha = .9f), Offset.Zero, with(density) { 2.5.dp.toPx() })
+                                color = if (on) onMark else if (lit) Color.White else chapel.ink,
+                                shadow = if (lit && !on) Shadow(Color.Black.copy(alpha = .8f), Offset.Zero, with(density) { 2.5.dp.toPx() }) else null
                             )
                         )
                     }

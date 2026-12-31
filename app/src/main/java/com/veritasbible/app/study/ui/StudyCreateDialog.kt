@@ -32,12 +32,13 @@ import com.veritasbible.app.ui.BibleViewModel
 import com.veritasbible.app.ui.chapel.ChapelTheme
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.chapel.PaneWindow
+import com.veritasbible.app.ui.chapel.drawSmallPane
 import com.veritasbible.app.ui.chapel.TitleLight
 import com.veritasbible.app.ui.chapel.rememberWindows
 import com.veritasbible.app.ui.isEnglishUi
 import com.veritasbible.app.ui.screens.Choice
 import com.veritasbible.app.ui.screens.ReaderStudyRange
-import com.veritasbible.app.ui.screens.StoneButton
+import com.veritasbible.app.ui.screens.ChapelButton
 import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 
@@ -94,7 +95,7 @@ fun StudyCreateDialog(
         if (editing == null) StudyDialog(
             tr("study_create_dialog_title"), onDismiss,
             confirm = {
-                StoneButton(tr("study_create_confirm"), MaterialTheme.colorScheme.primary, true, Modifier.testTag("study_create_confirm")) {
+                ChapelButton(tr("study_create_confirm"), MaterialTheme.colorScheme.primary, true, Modifier.testTag("study_create_confirm")) {
                     studyViewModel.createSession(
                         title = typed?.takeIf { it.isNotBlank() } ?: given, book = start.book, bookEn = start.bookEn, bookId = start.bookId,
                         startChapter = start.chapter, startVerse = start.verse, endChapter = end.chapter, endVerse = end.verse, onCreated = onCreated
@@ -172,7 +173,7 @@ private fun VersePicker(viewModel: BibleViewModel, catalog: List<BookCatalogEntr
         StoneSheet(
             label, onCancel, Modifier.fillMaxHeight(.9f),
             buttons = {
-                StoneButton(tr("study_create_picker_confirm"), accent, true, Modifier.testTag("study_create_picker_confirm"), enabled = step == 2 && count > 0) {
+                ChapelButton(tr("study_create_picker_confirm"), accent, true, Modifier.testTag("study_create_picker_confirm"), enabled = step == 2 && count > 0) {
                     onPick(VerseRef(book.ko, book.en, book.bookId, chapter, verse))
                 }
             }
@@ -212,7 +213,7 @@ private fun Books(catalog: List<BookCatalogEntry>, picked: Int, onPick: (BookCat
                     .padding(horizontal = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Canvas(Modifier.size(15.dp, 25.dp)) { drawLancet(chapel, light, 1f) }
+                Canvas(Modifier.size(15.dp, 25.dp)) { drawSmallPane(chapel, light, 1f) }
                 Text(if (english) entry.en else entry.ko, Modifier.padding(start = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = serif(15, chapel.ink, bold = on, line = 1.3f))
             }
         }

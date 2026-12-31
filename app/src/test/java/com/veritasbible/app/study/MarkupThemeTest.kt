@@ -26,7 +26,7 @@ class MarkupThemeTest {
     @Test
     fun `lights stay apart from each other on every wall`() {
         for (wall in listOf(NightChapel, DuskChapel, DayChapel)) {
-            val lit = MarkType.ALL.associateWith { MarkupTheme.colorFor(it, wall.dark).copy(alpha = MarkupTheme.strength(wall.dark)).compositeOver(wall.stone) }
+            val lit = MarkType.ALL.associateWith { MarkupTheme.colorFor(it, wall.dark).copy(alpha = MarkupTheme.strength(wall.dark)).compositeOver(wall.wall) }
             for ((i, a) in MarkType.ALL.withIndex()) for (b in MarkType.ALL.drop(i + 1)) {
                 val d = distance(lit.getValue(a), lit.getValue(b))
                 // 사람 눈이 알아보는 가장 작은 차이가 2.3 이다. 떨어진 자리에서도 구별되게 그 세 배를 둔다.
@@ -38,7 +38,7 @@ class MarkupThemeTest {
     @Test
     fun `scripture stays readable over every light`() {
         for (wall in listOf(NightChapel, DuskChapel, DayChapel)) for (type in MarkType.ALL + "unknown") {
-            val lit = MarkupTheme.colorFor(type, wall.dark).copy(alpha = MarkupTheme.strength(wall.dark)).compositeOver(wall.stone)
+            val lit = MarkupTheme.colorFor(type, wall.dark).copy(alpha = MarkupTheme.strength(wall.dark)).compositeOver(wall.wall)
             assertTrue("${wall.name} $type ${contrastOf(wall.ink, lit)}", contrastOf(wall.ink, lit) >= 4.5f)
         }
     }

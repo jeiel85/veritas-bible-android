@@ -10,9 +10,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 SHOTS = ROOT / "app/build/shots"
 
-PHONE = ["02_reader", "06_corridor", "07_window", "03_palette", "10_progress", "05_search", "30_study", "09_reader_day"]
-TABLET = ["20_wide_reader", "21_wide_corridor", "31_wide_study"]
-PAGE = {"reader": "02_reader", "corridor": "06_corridor", "rose": "10_progress", "study": "30_study"}
+PHONE = ["02_reader", "06_wall", "07_window", "03_palette", "10_progress", "05_search", "30_study", "09_reader_evening"]
+TABLET = ["20_wide_reader", "21_wide_wall", "31_wide_study"]
+PAGE = {"reader": "02_reader", "books": "06_wall", "whole": "10_progress", "study": "30_study"}
 
 
 def put(names, folder):

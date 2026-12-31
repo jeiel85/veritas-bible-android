@@ -73,8 +73,10 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
     private val _readerFontSize = MutableStateFlow(readerPrefs.fontSize)
     val readerFontSize: StateFlow<Int> = _readerFontSize.asStateFlow()
 
-    /** `ReadTheme` enum 이름. */
-    private val _readerTheme = MutableStateFlow(readerPrefs.readerTheme)
+    /** 읽기 화면의 벽. 고른 적이 없으면 앱의 밝기와 같은 벽에서 시작한다. */
+    private val _readerTheme = MutableStateFlow(
+        if (readerPrefs.hasReaderTheme || !startsDark(application)) readerPrefs.readerTheme else "COSMIC_NIGHT"
+    )
     val readerTheme: StateFlow<String> = _readerTheme.asStateFlow()
 
     /** `TranslationMode` enum 이름. */
@@ -235,6 +237,12 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
         val next = points.coerceIn(ReaderPreferences.MIN_FONT_SIZE, ReaderPreferences.MAX_FONT_SIZE)
         readerPrefs.fontSize = next
         _readerFontSize.value = next
+    }
+
+    private fun startsDark(context: android.content.Context): Boolean = when (_themeMode.value) {
+        "DARK" -> true
+        "LIGHT" -> false
+        else -> context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
     }
 
     fun setReaderTheme(themeName: String) {
