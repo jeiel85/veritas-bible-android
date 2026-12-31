@@ -36,7 +36,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
-import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -113,7 +113,8 @@ fun scriptureStyle(size: Int, english: Boolean, color: Color) = TextStyle(
     lineHeight = if (english) 1.62.em else 1.86.em,
     letterSpacing = if (english) 0.sp else (-0.012).em,
     color = color,
-    lineBreak = LineBreak.Paragraph,
+    localeList = LocaleList(if (english) "en" else "ko"),
+    lineBreak = WholeWords.lineBreak,
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 )
 

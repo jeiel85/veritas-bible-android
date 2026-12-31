@@ -5,6 +5,7 @@
 - GitHub Issue #70 생성, 워크트리 가지 `claude/new-veritas`에서 작업.
 - 미술: 책마다 창 그림 한 장(풍경·사물·빛만, 인물 얼굴과 신적 존재는 그리지 않음). `tools/windows/bake.py`가 그림의 납선을 따라 장 수만큼 유리를 나눠 `assets/windows/`에 굽는다. 원본 그림은 저장소 밖 `D:\Project\_veritas-art\windows`.
 - 화면: `ui/chapel/`(돌벽 `Chapel`, 창 `GlassWindow`, 회랑 `WindowGallery`, 장미창 `RoseWindow`, 본문 짜기 `ScriptureText`)을 새로 만들고 읽기·찾기·노트·통독·설정·첫 실행·연구 화면을 그 위로 옮김.
+- 아이콘: `art/icon-1024.png` 한 장에서 적응형·단색·mipmap·스토어·랜딩 아이콘을 `tools/store/icon.py`로 만듦. 예전 아이콘을 그리던 `scripts/generate_app_assets.py`는 다시 돌리면 옛 그림으로 되돌아가므로 지움.
 - 글꼴: Noto Serif KR·Pretendard(둘 다 OFL)를 앱에 넣음. 저작권 표시는 설정 > 글꼴.
 - 자료: DB 이름·표·스키마(v6)·SharedPreferences 이름 그대로. 읽은 장은 `veritas_bible_prefs`에 새 키로 더함(이전 버전은 장별 기록이 없어 옮길 것이 없음).
 - 백업: `VB2.` 형식(AES-256-GCM, PBKDF2-HMAC-SHA256 21만 회)으로 저장. 1.8.5 형식은 파이썬으로 만든 고정 자료로 열리는지 시험함(`BackupCipherTest`).

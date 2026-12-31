@@ -45,7 +45,7 @@ app/src/main/assets/windows/
   windows.json   창의 빛 색과 유리 조각의 자리
 
 tools/windows/   창 그림을 장 수만큼의 유리로 나누고 돌벽 질감을 만드는 스크립트
-tools/store/     피처 그래픽을 짜는 스크립트
+tools/store/     `art/icon-1024.png`로 아이콘을, 창 그림으로 피처 그래픽을 만드는 스크립트
 
 docs/
   index.html     GitHub Pages 랜딩 페이지

@@ -66,7 +66,7 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
                     Text(number(done), style = TextStyle(fontFamily = TitleLight, fontSize = 84.sp, lineHeight = 90.sp, letterSpacing = (-3).sp, color = chapel.ink), modifier = Modifier.testTag("rose_done"))
                     Text(
                         trf("rose_of", number(total)), modifier = Modifier.padding(start = 12.dp, bottom = 18.dp).semantics { heading() },
-                        style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 26.sp, color = chapel.soft)
+                        style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 26.sp, color = chapel.soft)
                     )
                 }
                 if (done == 0) Text(tr("rose_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
@@ -88,8 +88,8 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
         }
         items(logs.take(14), key = { it.id }) { log ->
             Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(dayLabel(log.dateString), style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = chapel.ink), modifier = Modifier.weight(1f))
-                Text(trf("dash_day_line", log.countVerses, log.sessionDurationSec / 60), style = TextStyle(fontFamily = Ui, fontSize = 14.sp, color = chapel.soft))
+                Text(dayLabel(log.dateString), style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = chapel.ink), modifier = Modifier.weight(1f))
+                Text(trf("dash_day_line", log.countVerses, log.sessionDurationSec / 60), style = WholeWords.copy(fontFamily = Ui, fontSize = 14.sp, color = chapel.soft))
             }
         }
     }
@@ -118,7 +118,7 @@ private fun number(n: Int): String = NumberFormat.getIntegerInstance(Locale.US).
 internal fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text, modifier = modifier.padding(bottom = 14.dp).semantics { heading() },
-        style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 27.sp, color = LocalChapel.current.ink)
+        style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 27.sp, color = LocalChapel.current.ink)
     )
 }
 
@@ -127,7 +127,7 @@ private fun Figure(value: String, label: String, modifier: Modifier) {
     val chapel = LocalChapel.current
     Column(modifier.semantics(mergeDescendants = true) {}) {
         Text(value, style = TextStyle(fontFamily = TitleLight, fontSize = 40.sp, lineHeight = 46.sp, letterSpacing = (-1).sp, color = chapel.ink), maxLines = 1)
-        Text(label, style = TextStyle(fontFamily = Ui, fontSize = 13.sp, lineHeight = 18.sp, color = chapel.soft))
+        Text(label, style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, lineHeight = 18.sp, color = chapel.soft))
     }
 }
 
@@ -168,8 +168,8 @@ private fun WeekLancets(logs: List<ReadingLog>, accent: Color) {
                     drawPath(shape, chapel.lead, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx()))
                 }
                 Spacer(Modifier.height(7.dp))
-                Text(names[weekday - 1], style = TextStyle(fontFamily = Ui, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = chapel.ink))
-                Text(if (minutes > 0) minutes.toString() else " ", style = TextStyle(fontFamily = Ui, fontSize = 11.sp, color = chapel.soft))
+                Text(names[weekday - 1], style = WholeWords.copy(fontFamily = Ui, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = chapel.ink))
+                Text(if (minutes > 0) minutes.toString() else " ", style = WholeWords.copy(fontFamily = Ui, fontSize = 11.sp, color = chapel.soft))
             }
         }
     }
@@ -198,7 +198,7 @@ private fun GoalStrip(goal: ReadingGoal, accent: Color, onChange: () -> Unit) {
         drawRect(chapel.lead, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx()))
     }
     Spacer(Modifier.height(8.dp))
-    Text(trf("dash_goal_progress_desc", goal.targetChapters, goal.completedChapters), style = TextStyle(fontFamily = Ui, fontSize = 14.sp, color = chapel.soft))
+    Text(trf("dash_goal_progress_desc", goal.targetChapters, goal.completedChapters), style = WholeWords.copy(fontFamily = Ui, fontSize = 14.sp, color = chapel.soft))
 }
 
 @Composable

@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
@@ -102,13 +101,18 @@ class ScreensTest {
             shot("02_reader")
 
             // 본문을 눌러 절을 고르고 빛을 칠하면 노트에 모인다.
-            compose.onNodeWithTag("passage_1").performScrollTo().performTouchInput { click(topLeft + Offset(60f, 40f)) }
+            compose.onNodeWithTag("passage_1").performTouchInput { click(topLeft + Offset(60f, 40f)) }
             wait("action_palette_card")
             tap("highlight_1")
             shot("03_palette")
+            // 고른 절이 팔레트에 가리지 않는다.
+            val palette = compose.onNodeWithTag("action_palette_card").fetchSemanticsNode().boundsInRoot
+            val verse = compose.onNodeWithTag("passage_1").fetchSemanticsNode().boundsInRoot
+            assertTrue("$verse / $palette", verse.top + 200 < palette.top)
             if (compose.onAllNodesWithTag("action_palette_card").fetchSemanticsNodes().isNotEmpty()) {
                 it.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }
             }
+            // 고르기를 그만두면 숨었던 아래 막대가 돌아온다.
             tap("tab_notes")
             tap("notes_side_light")
             waitText("요한복음 1:1")
@@ -163,6 +167,17 @@ class ScreensTest {
             shot("12_progress_day")
             tap("tab_settings")
             shot("11_settings")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ko-w800dp-h360dp-land-xhdpi")
+    fun lowScreen_keepsTheTextReadable() {
+        returning("전도서", 3, wall = "SEPIA", theme = "LIGHT")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("passage_1")
+            compose.onNodeWithTag("passage_1").assertIsDisplayed()
+            shot("22_low_reader_dusk")
         }
     }
 

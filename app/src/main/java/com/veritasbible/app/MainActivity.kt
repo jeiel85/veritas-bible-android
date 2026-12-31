@@ -200,7 +200,7 @@ fun VeritasApp(viewModel: BibleViewModel) {
     }
 }
 
-private val NavHeight = 64.dp
+internal val NavHeight = 64.dp
 
 /** 아래 막대. 고른 칸에는 지금 읽는 책의 빛이 아치 모양으로 든다. */
 @Composable
@@ -238,7 +238,7 @@ private fun ChapelNav(room: Chapel, accent: Color, current: MainTab, onSelect: (
                     ) {
                         ChapelGlyph(tab.glyph, if (on) room.ink else room.soft, filled = on, size = 23.dp)
                         Spacer(Modifier.height(3.dp))
-                        Text(title, maxLines = 1, style = TextStyle(fontFamily = Ui, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 11.sp, lineHeight = 14.sp, color = if (on) room.ink else room.soft))
+                        Text(title, maxLines = 1, style = WholeWords.copy(fontFamily = Ui, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 11.sp, lineHeight = 14.sp, color = if (on) room.ink else room.soft))
                     }
                 }
             }

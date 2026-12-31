@@ -83,8 +83,8 @@ fun SearchScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier, onNav
                     }
             )
             Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
-                Text(tr("old_testament"), Modifier.weight(39f), style = TextStyle(fontFamily = Ui, fontSize = 11.sp, color = chapel.faint))
-                Text(tr("new_testament"), Modifier.weight(27f), style = TextStyle(fontFamily = Ui, fontSize = 11.sp, color = chapel.faint))
+                Text(tr("old_testament"), Modifier.weight(39f), style = WholeWords.copy(fontFamily = Ui, fontSize = 11.sp, color = chapel.faint))
+                Text(tr("new_testament"), Modifier.weight(27f), style = WholeWords.copy(fontFamily = Ui, fontSize = 11.sp, color = chapel.faint))
             }
             Spacer(Modifier.height(10.dp))
         }
@@ -118,7 +118,7 @@ internal fun Said(title: String, body: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(top = 18.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge, color = chapel.ink)
         Spacer(Modifier.height(8.dp))
-        Text(body, style = TextStyle(fontFamily = Ui, fontSize = 15.sp, lineHeight = 25.sp, color = chapel.soft))
+        Text(body, style = WholeWords.copy(fontFamily = Ui, fontSize = 15.sp, lineHeight = 25.sp, color = chapel.soft))
     }
 }
 
@@ -132,7 +132,7 @@ private fun FoundIn(found: FoundChapter, query: String, english: Boolean, onOpen
         Column(Modifier.weight(1f).padding(start = 18.dp)) {
             Text(
                 trf("chapter_of", if (english) v.bookEn else v.book, v.chapter), modifier = Modifier.semantics { heading() },
-                style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 26.sp, color = light)
+                style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 26.sp, color = light)
             )
             found.verses.forEach { verse ->
                 val main = typeset(if (english || missingKorean(verse)) verse.textEn else verse.text)
@@ -140,10 +140,10 @@ private fun FoundIn(found: FoundChapter, query: String, english: Boolean, onOpen
                 Row(
                     Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(verse) }.padding(vertical = 8.dp).testTag("search_result_item_${verse.id}")
                 ) {
-                    Text(verse.verse.toString(), Modifier.width(30.dp).padding(top = 5.dp), style = TextStyle(fontFamily = Ui, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = light))
+                    Text(verse.verse.toString(), Modifier.width(30.dp).padding(top = 5.dp), style = WholeWords.copy(fontFamily = Ui, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = light))
                     Column {
-                        Text(litMatches(main, query, light, chapel), style = TextStyle(fontFamily = Scripture, fontSize = 17.sp, lineHeight = 29.sp, color = chapel.ink))
-                        if (!missingKorean(verse)) Text(litMatches(other, query, light, chapel), Modifier.padding(top = 3.dp), style = TextStyle(fontFamily = Scripture, fontSize = 14.sp, lineHeight = 22.sp, color = chapel.soft))
+                        Text(litMatches(main, query, light, chapel), style = WholeWords.copy(fontFamily = Scripture, fontSize = 17.sp, lineHeight = 29.sp, color = chapel.ink))
+                        if (!missingKorean(verse)) Text(litMatches(other, query, light, chapel), Modifier.padding(top = 3.dp), style = WholeWords.copy(fontFamily = Scripture, fontSize = 14.sp, lineHeight = 22.sp, color = chapel.soft))
                     }
                 }
             }

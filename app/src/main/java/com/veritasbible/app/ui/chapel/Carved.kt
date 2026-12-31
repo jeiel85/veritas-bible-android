@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun RoomTitle(text: String, modifier: Modifier = Modifier) = Text(
     text, modifier = modifier.semantics { heading() },
-    style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 40.sp, letterSpacing = (-.5).sp, color = LocalChapel.current.ink)
+    style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 40.sp, letterSpacing = (-.5).sp, color = LocalChapel.current.ink)
 )
 
 /** 벽에 파인 홈 위에 글을 쓰는 칸. */
@@ -52,7 +52,7 @@ fun CarvedField(
 ) {
     val chapel = LocalChapel.current
     val focus = LocalFocusManager.current
-    val style = TextStyle(fontFamily = Scripture, fontSize = size.sp, lineHeight = (size * 1.45f).sp, color = chapel.ink)
+    val style = WholeWords.copy(fontFamily = Scripture, fontSize = size.sp, lineHeight = (size * 1.45f).sp, color = chapel.ink)
     Row(
         modifier.fillMaxWidth().drawBehind {
             val y = this.size.height - 2.dp.toPx()

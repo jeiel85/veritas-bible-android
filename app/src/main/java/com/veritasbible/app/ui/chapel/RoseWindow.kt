@@ -36,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -60,9 +61,27 @@ fun roseRings(oldChapters: Int, newChapters: Int): List<Ring> {
     val out = ArrayList<Ring>(rings + 2)
     for (r in 0 until rings) out += Ring(oculus + step * r, oculus + step * (r + 1), counts[r])
     val first = newChapters / 2
-    out += Ring(.852f, .912f, first)
-    out += Ring(.912f, .972f, newChapters - first)
+    out += Ring(.856f, .901f, first)
+    out += Ring(.901f, .946f, newChapters - first)
     return out
+}
+
+private val Cobalt = listOf(Color(0xFF1C3D9E), Color(0xFF2654C7), Color(0xFF427FE6), Color(0xFF1A4D8F))
+
+/**
+ * 유리 뒤에 해가 든 색. 그 장이 실제로 차지한 유리의 색에서 온다.
+ * 돌·흙·하늘처럼 바랜 유리는 옛 장미창이 그렇듯 짙은 파랑으로 바탕을 깔고, 색이 또렷한 유리만 보석처럼 도드라진다.
+ */
+private fun kindled(tint: Color, tone: Float): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(tint.toArgb(), hsv)
+    val (hue, sat, value) = hsv
+    val sandy = hue > 16f && hue < 64f
+    val edge = if (sandy) .50f else .16f
+    val vivid = ((sat + (tone - .5f) * .16f - edge) / .06f).coerceIn(0f, 1f)
+    hsv[1] = (sat.pow(.6f) * 1.08f).coerceAtMost(.92f)
+    hsv[2] = (value * .7f + .34f).coerceAtMost(.97f)
+    return lerp(Cobalt[(tone * 997).toInt() % Cobalt.size], Color(android.graphics.Color.HSVToColor(hsv)), vivid)
 }
 
 /** 창 하나를 비트맵에 새긴다. [lit] 은 (책, 장)이 켜졌는지. */
@@ -85,7 +104,7 @@ fun paintRose(size: Int, windows: List<BookWindow>, lit: (Int, Int) -> Boolean, 
             val (w, chapter) = cells.next()
             val on = lit(w.bookId, chapter)
             val tone = noise.nextFloat()
-            val base = lerp(lerp(w.accent, w.glow, tone * .55f), Color.White, if (tone > .86f) .28f else .06f)
+            val base = lerp(kindled(w.panes[chapter - 1].tint, tone), Color.White, if (tone > .92f) .22f else 0f)
             val color = if (on) base else lerp(Color(0xFF101A3A), lerp(w.deep, Color(0xFF22346E), .62f), .35f + tone * .45f)
             val a0 = offset + k * sweep
             val ro = c * ring.outer - gap
@@ -100,7 +119,7 @@ fun paintRose(size: Int, windows: List<BookWindow>, lit: (Int, Int) -> Boolean, 
             val rm = (ro + ri) / 2
             paint.shader = android.graphics.RadialGradient(
                 c + rm * cos(mid), c + rm * sin(mid), (ro - ri) * .85f,
-                lerp(color, Color.White, if (on) .38f else .07f).toArgb(), lerp(color, Color.Black, if (on) .20f else .42f).toArgb(), android.graphics.Shader.TileMode.CLAMP
+                lerp(color, Color.White, if (on) .26f else .07f).toArgb(), lerp(color, Color.Black, if (on) .32f else .42f).toArgb(), android.graphics.Shader.TileMode.CLAMP
             )
             canvas.drawPath(path, paint)
             paint.shader = null
@@ -132,7 +151,7 @@ fun paintRose(size: Int, windows: List<BookWindow>, lit: (Int, Int) -> Boolean, 
     bar(thick * .72f) { canvas.drawPath(petals, it) }
     bar(thick * 1.9f) { canvas.drawCircle(c, c, c * .8335f, it) }
     bar(thick) { canvas.drawCircle(c, c, c * .112f, it) }
-    bar(thick * 1.9f) { canvas.drawCircle(c, c, c * .981f - thick, it) }
+    bar(thick * 1.9f) { canvas.drawCircle(c, c, c * .965f, it) }
     return bitmap.asImageBitmap()
 }
 

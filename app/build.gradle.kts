@@ -66,7 +66,13 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      // 화면 시험이 창 그림과 2560x1600 화면을 함께 들고 있어 기본 512MB로는 빠듯하다.
+      all { it.maxHeapSize = "1g" }
+    }
+  }
 
   // Room schema 산출물 위치. MigrationTestHelper 가 v1..v5 JSON 을 읽어
   // 마이그레이션 검증에 사용한다. Robolectric 단위 테스트는 main assets 로 머지된

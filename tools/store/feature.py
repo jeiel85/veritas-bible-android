@@ -1,6 +1,7 @@
 """피처 그래픽(1024x500)을 앱의 창 그림과 돌벽으로 짠다.
 
 사용: python tools/store/feature.py 나올파일.png
+      python tools/store/feature.py 나올파일.webp hall   (소개 페이지 머리 그림: 글자 없이 2048x1000)
 """
 import math
 import sys
@@ -53,7 +54,7 @@ def glow_add(img, light, strength=1.0):
     return Image.fromarray(np.clip(255 - (255 - a) * (1 - b / 255), 0, 255).astype(np.uint8))
 
 
-def main(out):
+def main(out, hall=False):
     img = wall()
     sill = int(H * 0.80)
     plan = [  # 책, 가운데 x, 너비, 높이
@@ -100,6 +101,9 @@ def main(out):
     yy, xx = np.mgrid[0:H, 0:W]
     v = 1 - 0.55 * np.clip((((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H * 0.5) / (H * 0.80)) ** 2) - 0.35, 0, 1)
     img = Image.fromarray((np.asarray(img, np.float32) * v[..., None]).clip(0, 255).astype(np.uint8))
+    if hall:
+        img.save(out, quality=80, method=6)
+        return
     d = ImageDraw.Draw(img)
     font = ImageFont.truetype(str(ROOT / "app/src/main/res/font/scripture_bold.ttf"), 46 * S)
     text = "Veritas Bible"
@@ -108,4 +112,4 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:] == ["hall"])

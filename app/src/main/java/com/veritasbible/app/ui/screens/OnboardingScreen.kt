@@ -40,18 +40,19 @@ fun OnboardingScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     val gold = Color(0xFFE7BE62)
     ChapelTheme(NightChapel, gold) {
         StoneRoom(modifier.fillMaxSize()) {
+            // 창은 위에, 글과 단추는 손이 닿는 아래에 둔다. 낮은 화면에서는 굴려 본다.
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(
-                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Spacer(Modifier.height(28.dp))
-                RoseWindow(emptyMap(), tr("rose_a11y_all"), Modifier.widthIn(max = 420.dp).fillMaxWidth(.94f), everything = true)
-                Spacer(Modifier.height(40.dp))
+                RoseWindow(emptyMap(), tr("rose_a11y_all"), Modifier.padding(top = 28.dp, bottom = 36.dp).widthIn(max = 460.dp).fillMaxWidth(), everything = true)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Crossfade(page, Modifier.widthIn(max = 460.dp).fillMaxWidth(), tween(280), label = "onboarding") { at ->
                     Column {
                         Title(tr(if (at == 0) "first_title" else "first_private_title"))
                         Spacer(Modifier.height(12.dp))
-                        Text(tr(if (at == 0) "first_desc" else "first_private_desc"), style = TextStyle(fontFamily = Ui, fontSize = 16.sp, lineHeight = 26.sp, color = NightChapel.soft))
+                        Text(tr(if (at == 0) "first_desc" else "first_private_desc"), style = WholeWords.copy(fontFamily = Ui, fontSize = 16.sp, lineHeight = 26.sp, color = NightChapel.soft))
                     }
                 }
                 Spacer(Modifier.height(28.dp))
@@ -66,7 +67,9 @@ fun OnboardingScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
                         StoneButton(tr("onb_data_card_title"), gold, true, Modifier.fillMaxWidth().testTag("onboarding_download_trigger")) { viewModel.downloadBibleData() }
                     }
                 }
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(28.dp))
+                }
+            }
             }
         }
     }
@@ -75,7 +78,7 @@ fun OnboardingScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun Title(text: String) = Text(
     text, modifier = Modifier.semantics { heading() },
-    style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 40.sp, letterSpacing = (-.4).sp, color = NightChapel.ink)
+    style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 40.sp, letterSpacing = (-.4).sp, color = NightChapel.ink)
 )
 
 /** 앱을 다시 켰을 때 본문을 여는 동안. */
@@ -108,6 +111,6 @@ fun GlassProgress(progress: Float, label: String, modifier: Modifier = Modifier)
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(label, style = TextStyle(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft))
+        Text(label, style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft))
     }
 }

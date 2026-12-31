@@ -59,17 +59,16 @@ fun StoneButton(text: String, accent: Color, primary: Boolean, modifier: Modifie
                 drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = .16f), Color.Transparent, Color.Black.copy(alpha = .10f))), cornerRadius = androidx.compose.ui.geometry.CornerRadius(c))
             }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, style = TextStyle(fontFamily = Ui, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, color = ink, textAlign = TextAlign.Center)) }
+    ) { Text(text, style = WholeWords.copy(fontFamily = Ui, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, color = ink, textAlign = TextAlign.Center)) }
 }
 
 /** 고른 절에 하는 일: 빛 칠하기, 메모, 연구, 복사, 공유. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun VersePalette(
     viewModel: BibleViewModel, verses: List<BibleVerse>, accent: Color,
-    onClear: () -> Unit, onStartStudy: (ReaderStudyRange?) -> Unit
+    onClear: () -> Unit, onStartStudy: (ReaderStudyRange?) -> Unit, modifier: Modifier = Modifier
 ) {
     if (verses.isEmpty()) return
     val chapel = LocalChapel.current
@@ -85,7 +84,7 @@ internal fun VersePalette(
     val copiedMany = trf("reader_copied_range", verses.size)
 
     Column(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .drawBehind {
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, .10f to chapel.raised, 1f to chapel.raised))
             }
@@ -95,10 +94,10 @@ internal fun VersePalette(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(reference, style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 26.sp, color = chapel.ink))
+                Text(reference, style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 26.sp, color = chapel.ink))
                 Text(
                     if (verses.size == 1) tr("reader_range_hint") else trf("reader_range_count", verses.size),
-                    style = TextStyle(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft)
+                    style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft)
                 )
             }
             IconButton(onClick = onClear) { Icon(Icons.Rounded.Close, tr("reader_clear_selection"), tint = chapel.ink) }
@@ -133,19 +132,20 @@ internal fun VersePalette(
             }
         }
         Spacer(Modifier.height(14.dp))
-        FlowRow(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            StoneButton(tr("reader_study_btn"), accent, true, Modifier.testTag("action_start_study_button")) {
+        Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val each = Modifier.weight(1f)
+            StoneButton(tr("reader_study_btn"), accent, true, each.testTag("action_start_study_button")) {
                 onClear()
                 onStartStudy(ReaderStudyRange(first.book, first.bookEn, first.bookId, first.chapter, first.verse, last.chapter, last.verse))
             }
-            StoneButton(tr("reader_note_btn"), accent, false, Modifier.testTag("action_memo_button"), enabled = verses.size == 1) { noting = true }
-            StoneButton(tr("reader_copy_btn"), accent, false) {
+            StoneButton(tr("reader_note_btn"), accent, false, each.testTag("action_memo_button"), enabled = verses.size == 1) { noting = true }
+            StoneButton(tr("reader_copy_btn"), accent, false, each) {
                 val body = verses.joinToString(" ") { typeset(if (english) it.textEn else it.text) }
                 (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(reference, "[$reference] $body"))
                 viewModel.setOperationsMessage(if (verses.size == 1) copiedOne else copiedMany)
                 onClear()
             }
-            StoneButton(tr("reader_share_btn"), accent, false) {
+            StoneButton(tr("reader_share_btn"), accent, false, each) {
                 val ko = verses.joinToString("\n") { "${it.verse} ${typeset(it.text)}" }
                 val en = verses.joinToString(" ") { it.textEn }
                 val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "[$reference]\n$ko\n($en)") }
@@ -198,14 +198,14 @@ internal fun TypeSheet(viewModel: BibleViewModel, accent: Color, onDismiss: () -
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 24.dp, bottom = 28.dp)) {
             SheetLabel(trf("type_size", points))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("가", style = TextStyle(fontFamily = Scripture, fontSize = 14.sp, color = chapel.soft))
+                Text("가", style = WholeWords.copy(fontFamily = Scripture, fontSize = 14.sp, color = chapel.soft))
                 Slider(
                     value = points.toFloat(), onValueChange = { viewModel.changeReaderFontSize(it.toInt() - points) },
                     valueRange = ReaderPreferences.MIN_FONT_SIZE.toFloat()..ReaderPreferences.MAX_FONT_SIZE.toFloat(),
                     colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = chapel.ink.copy(alpha = .16f)),
                     modifier = Modifier.weight(1f).padding(horizontal = 14.dp).testTag("type_size_slider")
                 )
-                Text("가", style = TextStyle(fontFamily = Scripture, fontSize = 27.sp, color = chapel.ink))
+                Text("가", style = WholeWords.copy(fontFamily = Scripture, fontSize = 27.sp, color = chapel.ink))
             }
             Spacer(Modifier.height(18.dp))
             SheetLabel(tr("type_language"))
@@ -234,7 +234,7 @@ internal fun TypeSheet(viewModel: BibleViewModel, accent: Color, onDismiss: () -
                             for (i in 0..2) drawRect(room.ink.copy(alpha = .8f), Offset(size.width * .18f, size.height * (.40f + i * .16f)), Size(size.width * (if (i == 2) .36f else .62f), 2.dp.toPx()))
                             drawRect(if (on) accent else chapel.ink.copy(alpha = .22f), style = Stroke((if (on) 2.4f else 1f).dp.toPx()))
                         }
-                        Text(tr(key), style = TextStyle(fontFamily = Ui, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 13.sp, color = if (on) chapel.ink else chapel.soft), modifier = Modifier.padding(top = 6.dp))
+                        Text(tr(key), style = WholeWords.copy(fontFamily = Ui, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 13.sp, color = if (on) chapel.ink else chapel.soft), modifier = Modifier.padding(top = 6.dp))
                     }
                 }
             }
@@ -246,7 +246,7 @@ private fun accentOf(room: Chapel, accent: Color) = if (room.dark) lerp(accent, 
 
 @Composable
 private fun SheetLabel(text: String) {
-    Text(text, style = TextStyle(fontFamily = Ui, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = LocalChapel.current.soft), modifier = Modifier.padding(bottom = 10.dp))
+    Text(text, style = WholeWords.copy(fontFamily = Ui, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = LocalChapel.current.soft), modifier = Modifier.padding(bottom = 10.dp))
 }
 
 /** 하나만 고르는 줄. 고른 칸에 창의 색이 든다. */
@@ -263,7 +263,7 @@ fun Choice(options: List<Pair<String, String>>, selected: String, accent: Color,
                     .testTag("${tag}_$key").padding(horizontal = 6.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, style = TextStyle(fontFamily = Ui, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center, color = (if (on) chapel.ink else chapel.soft).copy(alpha = if (enabled || on) 1f else .5f)))
+                Text(label, style = WholeWords.copy(fontFamily = Ui, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center, color = (if (on) chapel.ink else chapel.soft).copy(alpha = if (enabled || on) 1f else .5f)))
             }
         }
     }
