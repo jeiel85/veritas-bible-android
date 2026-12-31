@@ -14,7 +14,7 @@ import com.veritasbible.app.ui.chapel.LocalChapel
  */
 object MarkupTheme {
     /** 글자 뒤에 비칠 때의 진하기. 글자는 벽의 먹색 그대로 둔다. */
-    const val NIGHT_STRENGTH = .44f
+    const val NIGHT_STRENGTH = .40f
     const val DAY_STRENGTH = .50f
 
     private val night: Map<String, Color> = mapOf(

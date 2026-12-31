@@ -71,11 +71,11 @@ fun sashFor(count: Int): Sash {
         if (rest <= 0) break
         for (c2 in 1..8) if (rest % c2 == 0) {
             val r2 = rest / c2
-            // 두 짝의 칸이 같은 비율이 되는 높이에서 나눈다.
+            // 두 짝의 칸이 같은 비율이 되는 높이에서 나눈다. 칸의 크기까지 크게 다르면 한 장만 도드라지므로 값을 더 매긴다.
             val upper = r1 / c1.toFloat()
             val split = upper / (upper + r2 / c2.toFloat())
             if (split !in .18f..(.82f)) continue
-            offer(off(PANE_WINDOW * split / r1 * c1) + .16f * abs(c1 - c2) + .12f) { listOf(Leaf(c1, r1, 0f, split), Leaf(c2, r2, split, 1f)) }
+            offer(off(PANE_WINDOW * split / r1 * c1) + .55f * abs(ln(c2 / c1.toFloat())) + .12f) { listOf(Leaf(c1, r1, 0f, split), Leaf(c2, r2, split, 1f)) }
         }
     }
     return best

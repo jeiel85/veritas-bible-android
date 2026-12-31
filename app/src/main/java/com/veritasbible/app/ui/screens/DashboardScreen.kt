@@ -12,10 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -25,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.veritasbible.app.NavHeight
 import com.veritasbible.app.data.ReadingGoal
 import com.veritasbible.app.data.ReadingLog
 import com.veritasbible.app.ui.BibleViewModel
@@ -41,7 +41,6 @@ import java.util.Locale
 @Composable
 fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     val chapel = LocalChapel.current
-    val accent = MaterialTheme.colorScheme.primary
     val logs by viewModel.readingLogs.collectAsState()
     val goal by viewModel.readingGoal.collectAsState()
     val read by viewModel.readChapters.collectAsState()
@@ -73,9 +72,9 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
                     }
                     Spacer(Modifier.height(38.dp))
                     SectionLabel(tr("dash_week"))
-                    WeekPanes(logs, accent)
+                    WeekPanes(logs)
                     Spacer(Modifier.height(38.dp))
-                    goal?.let { GoalStrip(it, accent) { editing = true } }
+                    goal?.let { GoalStrip(it) { editing = true } }
                     Spacer(Modifier.height(38.dp))
                     SectionLabel(tr("dash_days"))
                     if (logs.isEmpty()) Text(tr("dash_days_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
@@ -90,6 +89,7 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
+        val tallest = (maxHeight - top - NavHeight - 150.dp).coerceAtLeast(320.dp)
         if (maxWidth > maxHeight && maxWidth >= 720.dp) {
             // 눕힌 화면: 창은 왼쪽 벽에 통째로 서고 기록만 오른쪽에서 흐른다.
             Row(Modifier.fillMaxSize()) {
@@ -106,7 +106,8 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = top + 22.dp, bottom = 40.dp)
         ) {
             item {
-                whole(Modifier.widthIn(max = 520.dp).fillMaxWidth().aspectRatio(WHOLE_ASPECT))
+                // 세로로 긴 화면에서도 읽은 장 수가 창 아래에 함께 보이게 한다.
+                whole(Modifier.widthIn(max = minOf(520.dp, tallest * WHOLE_ASPECT)).fillMaxWidth().aspectRatio(WHOLE_ASPECT))
                 Spacer(Modifier.height(26.dp))
             }
             record()
@@ -152,8 +153,9 @@ private fun Figure(value: String, label: String, modifier: Modifier) {
 
 /** 지난 이레를 창 일곱으로. 오래 읽은 날일수록 유리가 높이까지 맑다. */
 @Composable
-private fun WeekPanes(logs: List<ReadingLog>, accent: Color) {
+private fun WeekPanes(logs: List<ReadingLog>) {
     val chapel = LocalChapel.current
+    val view by rememberView(WHOLE_BIBLE)
     val english = isEnglishUi()
     val days = remember(logs) {
         val key = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -169,7 +171,7 @@ private fun WeekPanes(logs: List<ReadingLog>, accent: Color) {
     val oak = rememberOak()
     val names = if (english) listOf("S", "M", "T", "W", "T", "F", "S") else listOf("일", "월", "화", "수", "목", "금", "토")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        days.forEach { (weekday, seconds) ->
+        days.forEachIndexed { i, (weekday, seconds) ->
             val minutes = seconds / 60
             val label = "${names[weekday - 1]} " + trf("dash_minutes_value", minutes)
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = label }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -179,12 +181,10 @@ private fun WeekPanes(logs: List<ReadingLog>, accent: Color) {
                     drawHungShadow(chapel, size, 5.dp.toPx())
                     drawCasing(chapel, oak, size, edge)
                     translate(edge, edge) {
-                        drawRect(if (chapel.dark) Color(0xFF39404A) else Color(0xFFDDE0DB), size = inner)
+                        // 통독 창의 풍경을 일곱 폭으로 나눠 놓고, 읽은 만큼 아래에서부터 맑아진다.
                         val fill = inner.height * (seconds.toFloat() / most)
-                        if (fill > 0f) drawRect(
-                            Brush.verticalGradient(listOf(lerp(accent, Color.White, .62f), lerp(accent, Color.White, .22f), accent), inner.height - fill, inner.height),
-                            Offset(0f, inner.height - fill), Size(inner.width, fill)
-                        )
+                        val camera = cameraFor(Offset(.17f + .11f * i, .56f), .30f, inner.height / inner.width)
+                        drawPartlyClear(chapel, view, camera, inner, Rect(0f, inner.height - fill, inner.width, inner.height))
                         drawMuntins(chapel, oak, DaySash, inner)
                     }
                 }
@@ -199,8 +199,9 @@ private fun WeekPanes(logs: List<ReadingLog>, accent: Color) {
 private val DaySash = Sash.grid(2, 4)
 
 @Composable
-private fun GoalStrip(goal: ReadingGoal, accent: Color, onChange: () -> Unit) {
+private fun GoalStrip(goal: ReadingGoal, onChange: () -> Unit) {
     val chapel = LocalChapel.current
+    val view by rememberView(WHOLE_BIBLE)
     val oak = rememberOak()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -216,9 +217,8 @@ private fun GoalStrip(goal: ReadingGoal, accent: Color, onChange: () -> Unit) {
         drawHungShadow(chapel, size, 5.dp.toPx())
         drawCasing(chapel, oak, size, edge)
         translate(edge, edge) {
-            drawRect(if (chapel.dark) Color(0xFF39404A) else Color(0xFFDDE0DB), size = inner)
             val fill = inner.width * (clear / n).coerceIn(0f, 1f)
-            if (fill > 0f) drawRect(Brush.verticalGradient(listOf(lerp(accent, Color.White, .55f), accent), 0f, inner.height), size = Size(fill, inner.height))
+            drawPartlyClear(chapel, view, cameraFor(Offset(.5f, .84f), 1f, inner.height / inner.width), inner, Rect(0f, 0f, fill, inner.height))
             drawMuntins(chapel, oak, Sash.grid(n, 1), inner)
         }
     }

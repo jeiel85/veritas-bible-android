@@ -136,6 +136,16 @@ fun DrawScope.drawView(chapel: Chapel, view: WindowView, sash: Sash, camera: Rec
     }
 }
 
+private val OnePane = Sash.grid(1, 1)
+
+/** 유리 한 장 가운데 [clear] 만큼만 맑은 창. 얼마나 읽었는지를 눈금 대신 보여 준다. */
+fun DrawScope.drawPartlyClear(chapel: Chapel, view: WindowView?, camera: Rect, size: Size, clear: Rect) {
+    drawRect(veilOf(chapel).copy(alpha = 1f), size = size)
+    if (view == null) return
+    drawView(chapel, view, OnePane, camera, size, { 0f })
+    if (clear.width > 0f && clear.height > 0f) clipRect(clear.left, clear.top, clear.right, clear.bottom) { drawView(chapel, view, OnePane, camera, size) }
+}
+
 // ---- 참나무 틀 ---------------------------------------------------------------
 
 /** 참나무 결. 가로로 누운 것과 세로로 선 것 두 벌. */
@@ -210,8 +220,10 @@ fun DrawScope.drawCasing(chapel: Chapel, oak: Oak, size: Size, width: Float) {
 /** 유리 위에 걸치는 창살. 두 짝이 만나는 자리의 가로대는 조금 굵다. */
 fun DrawScope.drawMuntins(chapel: Chapel, oak: Oak, sash: Sash, size: Size) {
     val smallest = sash.leaves.minOf { minOf(size.width / it.columns, size.height * it.paneHeight) }
-    val bar = (smallest * .055f).coerceIn(.7f.dp.toPx(), 4.2f.dp.toPx())
-    val wooden = bar >= 2.dp.toPx()
+    // 작은 창은 칸 수와 상관없이 흰 살로 맞춘다. 책마다 살 색이 다르면 벽이 어수선하다.
+    val wide = size.width >= 150.dp.toPx()
+    val bar = (smallest * .055f).coerceIn(.7f.dp.toPx(), (if (wide) 4.2f else 1.6f).dp.toPx())
+    val wooden = wide && bar >= 2.dp.toPx()
     fun piece(area: Rect, upright: Boolean) {
         // 유리에 떨어지는 살 그림자
         val drop = bar * .5f

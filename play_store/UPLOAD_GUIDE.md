@@ -104,7 +104,7 @@ Play Console: <https://play.google.com/console/>
 | 필드 | 값 | 출처 |
 |---|---|---|
 | 앱 이름 | `Veritas Bible — 오프라인 한영 성경` | `play_store/listing/ko-KR/title.txt` |
-| 간단한 설명 | `예순여섯 개의 스테인드글라스 창으로 읽는 한국어·영어 성경. 인터넷 없이 읽고 연구합니다.` | `short_description.txt` |
+| 간단한 설명 | `읽은 장마다 창 한 칸이 맑아지는 한국어·영어 성경. 인터넷 없이 읽고 연구합니다.` | `short_description.txt` |
 | 자세한 설명 | (전체 본문) | `full_description.txt` |
 | 앱 아이콘 (512×512) | `play_store/assets/play_store_icon_512.png` | |
 | 그래픽 이미지 (1024×500) | `play_store/assets/feature_graphic_1024x500.png` | |

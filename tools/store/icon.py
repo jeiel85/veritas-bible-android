@@ -10,14 +10,12 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "app/src/main/res"
-GROUND = (0x15, 0x1E, 0x56)
-SAFE = 0.284  # 창을 감싸는 원의 반지름(108dp 기준 비율). 약속된 원은 33/108 = .3056
-SINK = 0.018  # 뾰족한 끝이 가벼워 보이므로 살짝 내려 앉힌다
-SINK = 0.018  # 뾰족한 끝이 가벼워 보이므로 살짝 내려 앉힌다
+GROUND = (0x2C, 0x4A, 0x38)  # 짙은 풀빛
+CROSS = (.498, .316)  # 창 안에서 십자 살이 만나는 자리
+SAFE = 0.296  # 창을 감싸는 원의 반지름(108dp 기준 비율). 약속된 원은 33/108 = .3056
 
 
 def flat(im):
@@ -39,10 +37,8 @@ def place(im, box, size, reach):
     """창을 감싸는 원의 반지름이 [size]*[reach] 가 되게 놓는다."""
     l, t, r, b = box
     cx, cy = (l + r) / 2, (t + b) / 2
-    # 아래 두 모서리와 뾰족한 끝을 지나는 원
-    half, tall = (r - l) / 2, b - t
-    radius = (half * half + tall * tall) / (2 * tall)
-    middle = b - tall + radius
+    # 네 모서리를 지나는 원
+    radius = np.hypot(r - l, b - t) / 2
     scale = size * reach / radius
     new = max(1, round(im.width * scale))
     small = im.resize((new, new), Image.LANCZOS)
@@ -51,8 +47,8 @@ def place(im, box, size, reach):
     ImageDraw.Draw(fade).rectangle((edge, edge, new - edge, new - edge), fill=255)
     fade = fade.filter(ImageFilter.GaussianBlur(new * .015))
     out = Image.new("RGB", (size, size), GROUND)
-    out.paste(small, (round(size / 2 - cx * scale), round(size * (.5 + SINK) - middle * scale)), fade)
-    return out, scale, (cx, middle)
+    out.paste(small, (round(size / 2 - cx * scale), round(size / 2 - cy * scale)), fade)
+    return out, scale, (cx, cy)
 
 
 def rounded(im, radius):
@@ -71,14 +67,18 @@ def main():
     layer, scale, middle = place(im, box, 432, SAFE)
     layer.save(RES / "drawable-nodpi/ic_launcher_art.webp", quality=92, method=6)
 
-    # 테마 아이콘: 유리의 밝기를 불투명도로 옮긴다. 납선은 비어 조각이 드러난다.
-    g = np.asarray(layer.convert("L"), np.float32)
-    yy, xx = np.mgrid[0:432, 0:432]
-    l, t, r, b = [(v - m) * scale + 216 + d for v, m, d in zip(box, middle * 2, (0, 432 * SINK) * 2)]
-    inside = (xx >= l) & (xx <= r) & (yy >= t) & (yy <= b)
-    base = np.sqrt(((np.asarray(layer, np.float32) - np.array(GROUND)) ** 2).sum(axis=2))
-    arch = nd.gaussian_filter(nd.binary_fill_holes(inside & (base > 95)).astype(np.float32), .8)  # 창틀 바깥의 빛무리는 뺀다
-    alpha = np.clip((g - 22) / 125, 0, 1) ** .7 * 255 * arch
+    # 테마 아이콘: 틀과 창살만 남긴다. 십자 모양 살이 또렷하다.
+    yy, xx = np.mgrid[0:432, 0:432].astype(np.float32)
+    l, t, r, b = [(v - m) * scale + 216 for v, m in zip(box, middle * 2)]
+    bar = (r - l) * .092
+    # 세로 살의 가운데와 가로 살의 높이는 그림에서 잰 비율이다.
+    cx, cy = l + (r - l) * CROSS[0], t + (b - t) * CROSS[1]
+
+    def slab(x0, y0, x1, y1):
+        return np.clip(np.minimum(np.minimum(xx - x0, x1 - xx), np.minimum(yy - y0, y1 - yy)) + .5, 0, 1)
+    whole, hole = slab(l, t, r, b), slab(l + bar, t + bar, r - bar, b - bar)
+    alpha = np.maximum(whole - hole, np.maximum(slab(cx - bar / 2, t, cx + bar / 2, b), slab(l, cy - bar / 2, r, cy + bar / 2)) * whole)
+    alpha = np.maximum(alpha, hole * .16) * 255
     mono = np.full((432, 432, 4), 255, np.uint8)
     mono[..., 3] = alpha.astype(np.uint8)
     Image.fromarray(mono).save(RES / "drawable-nodpi/ic_launcher_art_mono.webp", quality=90, method=6)
@@ -98,8 +98,8 @@ def main():
         for i, tile in enumerate((rounded(mid, 144), rounded(mid, 66), rounded(store.resize((288, 288)), 62))):
             sheet.paste(tile, (16 + i * 304, 16), tile)
         m = Image.fromarray(mono).crop((72, 72, 360, 360))
-        themed = rounded(Image.new("RGB", (288, 288), (52, 66, 90)), 144)
-        themed.paste(Image.new("RGB", (288, 288), (206, 222, 250)), (0, 0), m.getchannel("A"))
+        themed = rounded(Image.new("RGB", (288, 288), (58, 74, 62)), 144)
+        themed.paste(Image.new("RGB", (288, 288), (214, 232, 214)), (0, 0), m.getchannel("A"))
         sheet.paste(themed.convert("RGB"), (16 + 912, 16), themed.getchannel("A"))
         for i, px in enumerate((48, 36)):
             s = rounded(mid, 144).resize((px, px), Image.LANCZOS)

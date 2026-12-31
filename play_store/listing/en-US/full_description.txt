@@ -1,15 +1,15 @@
-The sixty-six books of the Bible stand as sixty-six stained-glass windows, and each group of panes is a chapter. Open a chapter and the view moves up to its glass, whose light falls across the page. Finish a chapter and its glass stays lit.
+The sixty-six books of the Bible are sixty-six windows. Each looks out on its own landscape, and each pane of glass is a chapter. Finish a chapter and its frosted pane turns clear.
 
-The Korean and English texts are inside the app, so you can read without the internet.
+White walls, plain oak frames and sunlight on plaster: the app is made to feel like sitting down to read in a simple chapel. The Korean and English texts are inside the app, so you can read without the internet.
 
 [ Read ]
 • Text set in paragraphs, verse by verse, or Korean and English side by side
-• Three walls — night, dusk and day — and adjustable type size
+• Three walls (day, dusk and evening) and adjustable type size
 • Tap verses to highlight, write a note, copy or share
 
 [ Choose and search ]
-• Pick a book from a corridor of windows and a chapter from its panes
-• Search Korean and English together; the windows of the books a word appears in light up
+• Pick a book from the windows along the wall and a chapter from its panes
+• Search Korean and English together; the windows of the books a word appears in turn clear
 
 [ Study ]
 • Inductive study from observation and marking to interpretation, theme, outline and application
@@ -17,7 +17,7 @@ The Korean and English texts are inside the app, so you can read without the int
 • Export the report as text or PDF, or print it
 
 [ Progress ]
-• A rose window of all 1,189 chapters, lit by what you have read
+• One large window with a pane for each of the 1,189 chapters, clearing as you read
 • Verses and minutes per day, days in a row, and a chapter goal
 
 [ Your data ]

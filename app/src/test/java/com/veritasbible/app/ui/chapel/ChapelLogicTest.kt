@@ -94,12 +94,16 @@ class ChapelLogicTest {
         }
     }
 
-    /** 어느 책의 창에도 실처럼 가늘거나 납작한 칸이 없다. */
+    /** 어느 책의 창에도 실처럼 가늘거나 납작한 칸이 없고, 한 장만 도드라지게 크지 않다. */
     @Test
     fun panes_haveAGoodShapeInEveryWindow() {
-        for (window in WindowStore.catalog(context).values) for (pane in window.sash.panes) {
-            val aspect = pane.height * 1.52f / pane.width
-            assertTrue("${window.bookId} 번 창(${window.chapters}장): $aspect", aspect in .6f..1.7f)
+        for (window in WindowStore.catalog(context).values) {
+            for (pane in window.sash.panes) {
+                val aspect = pane.height * 1.52f / pane.width
+                assertTrue("${window.bookId} 번 창(${window.chapters}장): $aspect", aspect in .6f..1.85f)
+            }
+            val areas = window.sash.panes.map { it.width * it.height }
+            assertTrue("${window.bookId} 번 창의 큰 칸과 작은 칸 ${areas.max() / areas.min()}", areas.max() / areas.min() <= 4.05f)
         }
     }
 
