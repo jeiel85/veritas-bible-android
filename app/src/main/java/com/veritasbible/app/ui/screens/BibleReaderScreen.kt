@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.gestures.animateScrollBy
 import com.veritasbible.app.NavHeight
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,7 +101,15 @@ data class ReaderStudyRange(
     val startVerse: Int,
     val endChapter: Int,
     val endVerse: Int
-)
+) {
+    companion object {
+        /** 새 연구 창을 띄운 채 화면을 돌려도 고른 범위가 남는다. */
+        val Saver = listSaver<ReaderStudyRange?, Any>(
+            save = { r -> if (r == null) emptyList() else listOf(r.book, r.bookEn, r.bookId, r.startChapter, r.startVerse, r.endChapter, r.endVerse) },
+            restore = { l -> if (l.isEmpty()) null else ReaderStudyRange(l[0] as String, l[1] as String, l[2] as Int, l[3] as Int, l[4] as Int, l[5] as Int, l[6] as Int) }
+        )
+    }
+}
 
 /** 창에서 빛이 번질 때의 움직임. 처음에 천천히 밝아지다가 길게 가라앉는다. */
 private val DawnEasing = CubicBezierEasing(0.3f, 0f, 0.12f, 1f)
@@ -500,7 +510,7 @@ private fun Scripture(
             } else {
                 ScripturePassage(
                     passage, mode == TranslationMode.ENGLISH, fontSize, accent, picked, selectLabel, onVerse,
-                    body.padding(bottom = (fontSize * if (passage.verses.size == 1) .42f else .86f).dp),
+                    body.padding(bottom = (fontSize * if (passage.goesOn) 0f else if (passage.verses.size == 1) .42f else .86f).dp),
                     onLayout = { s, l -> layouts[passage.key] = s to l }
                 )
             }
@@ -517,13 +527,19 @@ private fun ChapterTitle(
 ) {
     val chapel = LocalChapel.current
     Row(modifier, verticalAlignment = Alignment.Bottom) {
-        Column(Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = tr("reader_choose_book"), onClick = onBook).testTag("book_selector_card").padding(bottom = 22.dp)) {
+        Column(Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = tr("reader_choose_book"), onClick = onBook).testTag("book_selector_card").padding(end = 8.dp, bottom = 22.dp)) {
             Text(tr(BookGroup.of(window.bookId).key), style = WholeWords.copy(fontFamily = Ui, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = chapel.ink.copy(alpha = .84f)))
             Spacer(Modifier.height(3.dp))
-            Text(
-                name, modifier = Modifier.semantics { heading() },
-                style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = if (name.length > 9) 24.sp else 32.sp, lineHeight = 40.sp, letterSpacing = (-.4).sp, color = chapel.ink)
-            )
+            BoxWithConstraints {
+                // 글자를 크게 쓰면 긴 이름이 낱말 가운데서 끊긴다. 가장 긴 낱말이 들어갈 만큼만 글자를 줄인다.
+                val style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = if (name.length > 9) 24.sp else 32.sp, lineHeight = 40.sp, letterSpacing = (-.4).sp, color = chapel.ink)
+                val measurer = rememberTextMeasurer()
+                val widest = remember(name, style, measurer) { name.split(' ').maxOf { measurer.measure(it, style, softWrap = false).size.width } }
+                val fit = (constraints.maxWidth / (widest + 1f)).coerceAtMost(1f)
+                // 큰 글자 설정에서는 sp 와 실제 크기가 비례하지 않아 픽셀로 줄인다.
+                val size = with(LocalDensity.current) { (style.fontSize.toPx() * fit).toSp() }
+                Text(name, modifier = Modifier.semantics { heading() }.testTag("chapter_book_name"), style = style.copy(fontSize = size))
+            }
         }
         val label = trf(if (read) "gallery_chapter_read_a11y" else "gallery_chapter_a11y", chapter)
         Text(

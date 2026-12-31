@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -41,6 +43,11 @@ import com.veritasbible.app.ui.trf
 
 /** 범위의 한쪽 끝. */
 private data class VerseRef(val book: String, val bookEn: String, val bookId: Int, val chapter: Int, val verse: Int)
+
+private val VerseRefSaver = listSaver<VerseRef?, Any>(
+    save = { r -> if (r == null) emptyList() else listOf(r.book, r.bookEn, r.bookId, r.chapter, r.verse) },
+    restore = { l -> if (l.isEmpty()) null else VerseRef(l[0] as String, l[1] as String, l[2] as Int, l[3] as Int, l[4] as Int) }
+)
 
 private enum class Anchor { START, END }
 
@@ -72,12 +79,15 @@ fun StudyCreateDialog(
     )
     val from = initialRange?.let { VerseRef(it.book, it.bookEn, it.bookId, it.startChapter, it.startVerse) } ?: whole
     val to = initialRange?.let { VerseRef(it.book, it.bookEn, it.bookId, it.endChapter, it.endVerse) } ?: whole.copy(verse = currentVerses.lastOrNull()?.verse ?: whole.verse)
-    var start by remember(from) { mutableStateOf(from) }
-    var end by remember(to) { mutableStateOf(to) }
+    // 손으로 고르기 전에는 넘겨받은 자리를 따라간다. 창을 띄운 채 화면을 돌려도 고른 것과 적은 이름이 남는다.
+    var pickedStart by rememberSaveable(stateSaver = VerseRefSaver) { mutableStateOf<VerseRef?>(null) }
+    var pickedEnd by rememberSaveable(stateSaver = VerseRefSaver) { mutableStateOf<VerseRef?>(null) }
+    val start = pickedStart ?: from
+    val end = pickedEnd ?: to
     // 이름을 손대기 전에는 고른 자리를 따라간다.
-    var typed by remember { mutableStateOf<String?>(null) }
+    var typed by rememberSaveable { mutableStateOf<String?>(null) }
     val given = trf("study_default_title", if (english) start.bookEn else start.book, start.chapter)
-    var editing by remember { mutableStateOf<Anchor?>(null) }
+    var editing by rememberSaveable { mutableStateOf<Anchor?>(null) }
 
     ChapelTheme(chapel, rememberWindows()[start.bookId]?.accent ?: chapel.soft) {
         // 자리를 고르는 동안에는 이 물음을 걷어 두고, 고르고 나면 다시 보인다.
@@ -113,11 +123,11 @@ fun StudyCreateDialog(
             ) { picked ->
                 // 연구 하나는 한 책 안에서 이어진다. 책이 다르거나 앞뒤가 뒤집히면 다른 끝도 함께 옮긴다.
                 if (anchor == Anchor.START) {
-                    start = picked
-                    if (end.bookId != picked.bookId || after(picked, end)) end = picked
+                    pickedEnd = if (end.bookId != picked.bookId || after(picked, end)) picked else end
+                    pickedStart = picked
                 } else {
-                    end = picked
-                    if (start.bookId != picked.bookId || after(start, picked)) start = picked
+                    pickedStart = if (start.bookId != picked.bookId || after(start, picked)) picked else start
+                    pickedEnd = picked
                 }
                 editing = null
             }

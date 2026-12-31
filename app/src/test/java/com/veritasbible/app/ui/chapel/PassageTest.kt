@@ -80,6 +80,18 @@ class PassageTest {
         assertEquals(31, passagesOf(verses, verseByVerse = true).size)
     }
 
+    @Test
+    fun aParagraphTooLongForOneNode_goesOnInTheNext() {
+        val verses = chapter("민수기", 33, 1..56, starts = setOf(1, 55))
+        val passages = passagesOf(verses, verseByVerse = false)
+
+        assertEquals(verses, passages.flatMap { it.verses })
+        assertTrue(passages.all { it.verses.size <= PASSAGE_VERSES })
+        // 나뉜 곳에서만 이어지고, 단락이 끝나는 곳에서는 띄운다.
+        assertEquals(listOf(true, true, false, false), passages.map { it.goesOn })
+        assertEquals(2, passageItemIndex(passages, VerseTarget("민수기", 33, 30)))
+    }
+
     // ---- 짜기: 보이는 모양만 다듬고 낱말은 건드리지 않는다 ----
 
     @Test

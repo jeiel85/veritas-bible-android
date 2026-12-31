@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -99,7 +100,9 @@ fun VeritasApp(viewModel: BibleViewModel) {
     var openSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     // 리더에서 선택한 연구 시작 범위. null 이면 다이얼로그가 챕터 전체로 fallback.
-    var pendingStudyRange by remember { mutableStateOf<com.veritasbible.app.ui.screens.ReaderStudyRange?>(null) }
+    var pendingStudyRange by rememberSaveable(stateSaver = com.veritasbible.app.ui.screens.ReaderStudyRange.Saver) { mutableStateOf<com.veritasbible.app.ui.screens.ReaderStudyRange?>(null) }
+    // 다른 탭이나 연구에 다녀와도 읽던 자리와 찾던 말이 남는다.
+    val rooms = rememberSaveableStateHolder()
 
     // 뒤로가기: 각 화면 뎁스를 한 단계씩 거슬러 올라간다. 리더 탭에서만 기본 동작(앱 종료)이 일어난다.
     // 다이얼로그·드롭다운은 Compose가 자체적으로 back 을 dismiss 로 처리하므로 여기서 다루지 않는다.
@@ -141,7 +144,7 @@ fun VeritasApp(viewModel: BibleViewModel) {
             Crossfade(targetState = currentTab, animationSpec = tween(220), label = "ScreenSwitchFade") { tab ->
                 // 읽기 화면은 막대 밑까지 돌벽이 이어지고, 나머지는 막대만큼 비운다.
                 val above = Modifier.navigationBarsPadding().padding(bottom = NavHeight)
-                if (tab == MainTab.READER) BibleReaderScreen(
+                rooms.SaveableStateProvider(tab.name) { if (tab == MainTab.READER) BibleReaderScreen(
                     viewModel = viewModel,
                     onNavigateToNotes = { currentTab = MainTab.NOTES },
                     onStartStudy = { range ->
@@ -168,7 +171,7 @@ fun VeritasApp(viewModel: BibleViewModel) {
                         MainTab.SETTINGS -> SettingsScreen(viewModel, above)
                         MainTab.READER -> Unit
                     }
-                }
+                } }
             }
             AnimatedVisibility(
                 visible = !inReader || chromeVisible,

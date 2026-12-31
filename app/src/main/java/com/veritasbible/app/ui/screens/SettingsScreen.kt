@@ -10,7 +10,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,9 +22,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.veritasbible.app.BuildConfig
@@ -44,10 +54,8 @@ fun SettingsScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     // 파일을 고르고 돌아올 때 창이 닫혀 있어도 결과를 받도록 화면에 둔다.
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupFile.MIME)) { uri ->
-        if (uri != null) {
-            viewModel.saveBackupFile(uri)
-            dialog = null
-        }
+        // 쓰지 못하면 창을 열어 두어 다른 자리에 다시 저장할 수 있게 한다.
+        if (uri != null) viewModel.saveBackupFile(uri) { dialog = null }
     }
 
     Column(
@@ -128,6 +136,7 @@ private fun ExportDialog(viewModel: BibleViewModel, onSave: () -> Unit, onDismis
     val context = LocalContext.current
     var password by remember { mutableStateOf("") }
     val payload by viewModel.madeBackup.collectAsState()
+    val message by viewModel.operationsMessage.collectAsState()
     var working by remember { mutableStateOf(false) }
     val copied = tr("backup_msg_copied")
     val tooLarge = tr("backup_msg_too_large")
@@ -139,10 +148,8 @@ private fun ExportDialog(viewModel: BibleViewModel, onSave: () -> Unit, onDismis
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr(if (payload.isEmpty()) "backup_export_desc" else "backup_export_ready"), style = MaterialTheme.typography.bodyMedium)
-                if (payload.isEmpty()) OutlinedTextField(
-                    password, { password = it }, label = { Text(tr("backup_password_label")) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("backup_password_field")
-                ) else {
+                if (payload.isEmpty()) PasswordField(password, { password = it }, tr("backup_password_label"), "backup_password_field")
+                else {
                     StoneButton(tr("backup_save_file"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("save_backup_button")) {
                         try {
                             onSave()
@@ -167,6 +174,8 @@ private fun ExportDialog(viewModel: BibleViewModel, onSave: () -> Unit, onDismis
                         }
                     }
                 }
+                // 화면 아래의 알림은 이 창에 가린다.
+                message?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("backup_message"), style = MaterialTheme.typography.bodyMedium, color = chapel.ink) }
             }
         },
         confirmButton = {
@@ -179,6 +188,24 @@ private fun ExportDialog(viewModel: BibleViewModel, onSave: () -> Unit, onDismis
             ) { Text(tr(if (working) "backup_working" else "backup_create_btn")) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("common_close")) } }
+    )
+}
+
+/** 가려 적는 비밀번호. 되찾을 길이 없는 비밀번호라 적은 것을 눈으로 확인할 수 있게 한다. */
+@Composable
+private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, tag: String) {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    OutlinedTextField(
+        value, onChange, label = { Text(label) }, singleLine = true,
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        // 보일 때는 보통 자판을 띄운다. 비밀번호 자판에서는 한글이 막히는 기기가 있다. 자동 고침이 비밀번호를 바꾸지 않게 한다.
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = if (shown) KeyboardType.Text else KeyboardType.Password),
+        trailingIcon = {
+            IconButton({ shown = !shown }, Modifier.testTag("${tag}_eye")) {
+                Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, tr(if (shown) "password_hide" else "password_show"))
+            }
+        },
+        modifier = Modifier.fillMaxWidth().testTag(tag)
     )
 }
 
@@ -215,10 +242,7 @@ private fun ImportDialog(viewModel: BibleViewModel, onDismiss: () -> Unit) {
                     pasted, { pasted = it }, label = { Text(tr("backup_import_payload_label")) }, maxLines = 3,
                     textStyle = TextStyle(fontFamily = Ui, fontSize = 13.sp), modifier = Modifier.fillMaxWidth().testTag("import_payload_field")
                 )
-                OutlinedTextField(
-                    password, { password = it }, label = { Text(tr("backup_import_password_label")) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("import_password_field")
-                )
+                PasswordField(password, { password = it }, tr("backup_import_password_label"), "import_password_field")
                 Row(
                     Modifier.fillMaxWidth().toggleable(wipeStudy, role = Role.Switch) { wipeStudy = it }.testTag("import_wipe_study_switch"),
                     verticalAlignment = Alignment.CenterVertically

@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -111,7 +112,7 @@ private fun DrawScope.picture(image: ImageBitmap, camera: Rect, size: Size, filt
 }
 
 /**
- * 창 하나를 그린다. 불이 들지 않은 유리를 깔고, [mask] 만큼 빛이 든 유리를 얹는다.
+ * [size] 만큼의 자리에 유리를 그린다. 불이 들지 않은 유리를 깔고, [mask] 만큼 빛이 든 유리를 얹는다.
  *
  * @param reveal 빛이 번져 나가는 정도(0~1). [origin] 에서 둥글게 퍼진다.
  */
@@ -123,27 +124,30 @@ fun DrawScope.drawGlass(
     reveal: Float = 1f,
     origin: Offset = Offset(0.5f, 0.5f)
 ) {
-    picture(glass.image, camera, size, unlitGlass)
-    if (reveal <= 0.001f) return
-    drawIntoCanvas { canvas ->
-        canvas.saveLayer(Rect(Offset.Zero, size), Paint())
-        picture(glass.image, camera, size)
-        if (mask != null) picture(mask, camera, size, blend = BlendMode.DstIn)
-        if (reveal < 1f) {
-            val at = Offset(
-                (origin.x - camera.left) / camera.width * size.width,
-                (origin.y - camera.top) / camera.height * size.height
-            )
-            val far = sqrt(size.width * size.width + size.height * size.height)
-            drawRect(
-                Brush.radialGradient(
-                    0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent,
-                    center = at, radius = (far * 1.9f * reveal).coerceAtLeast(1f)
-                ),
-                size = size, blendMode = BlendMode.DstIn
-            )
+    // 카메라는 그림 전체를 놓고 옮기므로, 여기서 자르지 않으면 자리 밖까지 그려진다.
+    clipRect(right = size.width, bottom = size.height) {
+        picture(glass.image, camera, size, unlitGlass)
+        if (reveal <= 0.001f) return@clipRect
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+            picture(glass.image, camera, size)
+            if (mask != null) picture(mask, camera, size, blend = BlendMode.DstIn)
+            if (reveal < 1f) {
+                val at = Offset(
+                    (origin.x - camera.left) / camera.width * size.width,
+                    (origin.y - camera.top) / camera.height * size.height
+                )
+                val far = sqrt(size.width * size.width + size.height * size.height)
+                drawRect(
+                    Brush.radialGradient(
+                        0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent,
+                        center = at, radius = (far * 1.9f * reveal).coerceAtLeast(1f)
+                    ),
+                    size = size, blendMode = BlendMode.DstIn
+                )
+            }
+            canvas.restore()
         }
-        canvas.restore()
     }
 }
 

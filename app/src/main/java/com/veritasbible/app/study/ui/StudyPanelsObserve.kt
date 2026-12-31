@@ -150,7 +150,7 @@ internal fun MarkupPanel(session: StudySession, verses: List<BibleVerse>, viewMo
     val byId = remember(markups) { markups.associateBy { it.id } }
     var adding by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<StudyMarkup?>(null) }
-    var memoOf by remember { mutableStateOf<StudyMarkup?>(null) }
+    var memoOf by rememberSaveable { mutableStateOf<String?>(null) }
     var typeOf by remember { mutableStateOf<StudyMarkup?>(null) }
     var type by rememberSaveable { mutableStateOf(LinkType.SUBJECT_VERB) }
     var from by rememberSaveable { mutableStateOf<String?>(null) }
@@ -171,7 +171,7 @@ internal fun MarkupPanel(session: StudySession, verses: List<BibleVerse>, viewMo
             StoneButton(tr("study_markup_add"), light, true, Modifier.fillMaxWidth().testTag("study_markup_add_button"), enabled = verses.isNotEmpty()) { adding = true }
         }
         if (markups.isEmpty()) part("none", top = 18.dp) { Quiet(tr("study_markup_empty")) }
-        parts(markups, { it.id }, top = 6.dp) { MarkRow(it, { memoOf = it }, { typeOf = it }) { deleting = it } }
+        parts(markups, { it.id }, top = 6.dp) { MarkRow(it, { memoOf = it.id }, { typeOf = it }) { deleting = it } }
 
         part("link", top = 40.dp) {
             PanelTitle(tr("study_structure_section_title"), tr("study_structure_section_desc"))
@@ -214,8 +214,8 @@ internal fun MarkupPanel(session: StudySession, verses: List<BibleVerse>, viewMo
     deleting?.let { target ->
         DeleteDialog(tr("study_markup_delete_title"), trf("study_markup_delete_desc", target.selectedText), { deleting = null }) { viewModel.deleteMarkup(target) }
     }
-    memoOf?.let { target ->
-        var draft by remember(target.id) { mutableStateOf(target.memo.orEmpty()) }
+    memoOf?.let(byId::get)?.let { target ->
+        var draft by rememberSaveable(target.id) { mutableStateOf(target.memo.orEmpty()) }
         StudyDialog(
             tr("study_markup_memo_title"), { memoOf = null },
             confirm = { TextButton({ viewModel.updateMarkupMemo(target.id, draft); memoOf = null }) { Text(tr("common_save")) } }

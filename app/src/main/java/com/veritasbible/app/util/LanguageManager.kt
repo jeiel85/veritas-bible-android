@@ -471,6 +471,8 @@ object LanguageManager {
             "backup_export_title" to "Make a backup",
             "backup_export_desc" to "Choose a password. You will need it to restore, and the backup cannot be opened without it.",
             "backup_password_label" to "Backup password",
+            "password_show" to "Show password",
+            "password_hide" to "Hide password",
             "backup_export_ready" to "The backup is ready. Save it as a file.",
             "backup_create_btn" to "Create",
             "backup_msg_copied" to "Backup copied.",
@@ -498,6 +500,7 @@ object LanguageManager {
             "vm_wipe_failed" to "Could not erase: %s",
             "vm_backup_created" to "Backup created.",
             "vm_backup_failed" to "Backup failed: %s",
+            "vm_backup_not_saved" to "Couldn’t write the file. Try saving it somewhere else. (%s)",
             "vm_restore_done_wiped" to "Restored. Studies were replaced by the backup.",
             "vm_restore_done" to "Backup restored.",
             "vm_restore_failed" to "Could not restore. The password is wrong or the backup is damaged."
@@ -973,6 +976,8 @@ object LanguageManager {
             "backup_export_title" to "백업 만들기",
             "backup_export_desc" to "되살릴 때 쓸 비밀번호를 정해 주세요. 잊으면 백업을 열 수 없어요.",
             "backup_password_label" to "백업 비밀번호",
+            "password_show" to "비밀번호 보기",
+            "password_hide" to "비밀번호 가리기",
             "backup_export_ready" to "백업을 만들었어요. 파일로 저장해 두세요.",
             "backup_create_btn" to "만들기",
             "backup_msg_copied" to "백업을 복사했어요.",
@@ -1000,6 +1005,7 @@ object LanguageManager {
             "vm_wipe_failed" to "지우지 못했어요: %s",
             "vm_backup_created" to "백업을 만들었어요.",
             "vm_backup_failed" to "백업하지 못했어요: %s",
+            "vm_backup_not_saved" to "파일에 쓰지 못했어요. 다른 곳에 저장해 보세요. (%s)",
             "vm_restore_done_wiped" to "되살렸어요. 연구 자료는 백업의 것으로 바뀌었어요.",
             "vm_restore_done" to "백업을 되살렸어요.",
             "vm_restore_failed" to "되살리지 못했어요. 비밀번호가 다르거나 백업이 온전하지 않아요."

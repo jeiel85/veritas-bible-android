@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.veritasbible.app.data.BibleVerse
 import com.veritasbible.app.study.data.LinkType
 import com.veritasbible.app.study.data.MarkType
 import com.veritasbible.app.study.data.StudyMarkup
@@ -124,24 +125,25 @@ private fun StudyRoom(session: StudySession, window: BookWindow?, fontSize: Int,
         }, Modifier.padding(top = 10.dp))
         Groove()
     }
-    val panel: @Composable (Modifier) -> Unit = { m ->
-        Crossfade(step, m, tween(220), label = "stage") { s ->
+    // 화면 폭에 따라 패널을 부르는 자리가 둘로 갈린다. 자리가 달라도 같은 것으로 이어져야 돌렸을 때 쓰던 글이 남는다.
+    val panel = remember { movableContentOf<Modifier, StudyStep, StudySession, List<BibleVerse>> { m, now, study, passageVerses ->
+        Crossfade(now, m, tween(220), label = "stage") { s ->
             // 단계를 옮겨 다녀도 쓰던 글이 남는다.
             panels.SaveableStateProvider(s.name) {
                 when (s) {
-                    StudyStep.OBSERVATION -> ObservationPanel(session, viewModel)
-                    StudyStep.MARKUP -> MarkupPanel(session, verses, viewModel)
-                    StudyStep.DIVISION -> DivisionPanel(session, verses, viewModel)
-                    StudyStep.INTERPRETATION -> InterpretationPanel(session, viewModel)
-                    StudyStep.THEME -> ThemePanel(session, viewModel)
-                    StudyStep.PROPOSITION -> PropositionPanel(session, viewModel)
-                    StudyStep.OUTLINE -> OutlinePanel(session, viewModel)
-                    StudyStep.APPLICATION -> ApplicationPanel(session, viewModel)
-                    StudyStep.REPORT -> ReportPanel(session, viewModel)
+                    StudyStep.OBSERVATION -> ObservationPanel(study, viewModel)
+                    StudyStep.MARKUP -> MarkupPanel(study, passageVerses, viewModel)
+                    StudyStep.DIVISION -> DivisionPanel(study, passageVerses, viewModel)
+                    StudyStep.INTERPRETATION -> InterpretationPanel(study, viewModel)
+                    StudyStep.THEME -> ThemePanel(study, viewModel)
+                    StudyStep.PROPOSITION -> PropositionPanel(study, viewModel)
+                    StudyStep.OUTLINE -> OutlinePanel(study, viewModel)
+                    StudyStep.APPLICATION -> ApplicationPanel(study, viewModel)
+                    StudyStep.REPORT -> ReportPanel(study, viewModel)
                 }
             }
         }
-    }
+    } }
     erasing?.let { target ->
         DeleteDialog(tr("study_markup_delete_title"), trf("study_markup_delete_desc", target.selectedText), { erasing = null }) { viewModel.deleteMarkup(target) }
     }
@@ -161,7 +163,7 @@ private fun StudyRoom(session: StudySession, window: BookWindow?, fontSize: Int,
             Pillar()
             Column(Modifier.weight(.53f).fillMaxHeight()) {
                 arcade()
-                panel(Modifier.weight(1f).fillMaxWidth())
+                panel(Modifier.weight(1f).fillMaxWidth(), step, session, verses)
             }
         } else Column(Modifier.fillMaxSize()) {
             var share by rememberSaveable { mutableFloatStateOf(.5f) }
@@ -191,7 +193,7 @@ private fun StudyRoom(session: StudySession, window: BookWindow?, fontSize: Int,
                 )
             )
             arcade()
-            panel(Modifier.weight(1f).fillMaxWidth())
+            panel(Modifier.weight(1f).fillMaxWidth(), step, session, verses)
         }
     }
 }

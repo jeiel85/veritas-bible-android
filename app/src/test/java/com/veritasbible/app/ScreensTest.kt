@@ -1,7 +1,10 @@
 package com.veritasbible.app
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -14,8 +17,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -23,6 +29,11 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.veritasbible.app.data.AppDatabase
 import com.veritasbible.app.data.ReadChapters
 import com.veritasbible.app.data.ReadingLog
+import com.veritasbible.app.ui.BibleViewModel
+import com.veritasbible.app.ui.chapel.passagesOf
+import com.veritasbible.app.ui.chapel.typeset
+import com.veritasbible.app.util.LanguageManager
+import java.io.ByteArrayOutputStream
 import java.lang.reflect.Modifier
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -30,12 +41,15 @@ import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -152,6 +166,14 @@ class ScreensTest {
             compose.onNodeWithTag("scripture_list").performScrollToIndex(4)
             compose.waitForIdle()
             assertTrue(compose.onAllNodesWithTag("passage_1").fetchSemanticsNodes().isEmpty())
+            // 다른 탭에 다녀와도 읽던 자리다. 읽어 내려가면 숨는 아래 막대는 조금 되돌아오면 다시 보인다.
+            compose.onNodeWithTag("scripture_list").performScrollToIndex(3)
+            tap("tab_dashboard")
+            compose.waitUntil(20_000) { compose.waitForIdle(); compose.onAllNodesWithTag("scripture_list").fetchSemanticsNodes().isEmpty() }
+            tap("tab_reader")
+            wait("scripture_list")
+            compose.waitForIdle()
+            assertTrue("다른 탭에 다녀오니 맨 위다", compose.onAllNodesWithTag("passage_1").fetchSemanticsNodes().isEmpty())
             it.recreate()
             compose.waitUntil(20_000) { compose.onAllNodesWithTag("scripture_list").fetchSemanticsNodes().isNotEmpty() }
             compose.waitForIdle()
@@ -232,11 +254,96 @@ class ScreensTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             wait("passage_1")
             shot("09_reader_day")
+            compose.onNodeWithTag("scripture_list").performScrollToNode(hasTestTag("next_chapter"))
+            compose.onNodeWithTag("mark_chapter_read").assertIsDisplayed()
+            shot("13_chapter_end_day")
+            compose.onNodeWithTag("scripture_list").performScrollToIndex(0)
             tap("tab_dashboard")
             compose.onNodeWithTag("rose_done").assertIsDisplayed()
             shot("12_progress_day")
             tap("tab_settings")
             shot("11_settings")
+        }
+    }
+
+    /** 절마다 화면 읽기 동작을 단다. 한 노드에 32개가 되면 Compose 가 예외를 던져, 이름을 길게 늘어놓은 단락에서 앱이 꺼졌다. */
+    @Test
+    fun longParagraphs_canBeReadByAScreenReader() {
+        returning("민수기", 26)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            wait("passage_1")
+            for ((book, chapter) in listOf("민수기" to 26, "민수기" to 33, "신명기" to 4, "여호수아" to 15, "에스라" to 2)) {
+                scenario.onActivity { ViewModelProvider(it)[BibleViewModel::class.java].selectBook(book, chapter) }
+                val verses = runBlocking { AppDatabase.getDatabase(context).bibleDao().getVersesByBookChapter(book, chapter) }
+                compose.waitUntil(20_000) { compose.waitForIdle(); compose.onAllNodes(hasText(typeset(verses.first().text), substring = true)).fetchSemanticsNodes().isNotEmpty() }
+                passagesOf(verses, verseByVerse = false).forEachIndexed { i, passage ->
+                    compose.onNodeWithTag("scripture_list").performScrollToIndex(i + 1)
+                    val node = compose.onNodeWithTag("passage_${passage.verses.first().verse}").fetchSemanticsNode()
+                    assertEquals(passage.verses.size, node.config[SemanticsActions.CustomActions].size)
+                    // 화면 읽기가 켜졌을 때 시스템이 부르는 길 그대로 노드를 만든다.
+                    val info = (node.root as ViewRootForTest).view.accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)
+                    assertNotNull("$book $chapter:${passage.verses.first().verse}", info)
+                }
+            }
+        }
+    }
+
+    /** 파일에 쓰지 못하면 만든 백업을 버리지 않고, 다시 저장하면 그대로 쓴다. */
+    @Test
+    fun backup_staysUntilItIsReallyWritten() {
+        returning("요한복음", 3)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            wait("passage_1")
+            lateinit var model: BibleViewModel
+            scenario.onActivity { model = ViewModelProvider(it)[BibleViewModel::class.java] }
+            model.exportBackup("pass-1")
+            compose.waitUntil(60_000) { compose.waitForIdle(); model.madeBackup.value.isNotEmpty() }
+            val made = model.madeBackup.value
+
+            var closed = 0
+            val resolver = shadowOf(context.contentResolver)
+            for ((i, refusal) in listOf(UnsupportedOperationException("wt"), IllegalArgumentException("wt"), SecurityException("no")).withIndex()) {
+                val uri = Uri.parse("content://files.test/refused/$i")
+                resolver.registerOutputStreamSupplier(uri) { throw refusal }
+                model.setOperationsMessage(null)
+                model.saveBackupFile(uri) { closed++ }
+                compose.waitUntil(20_000) { compose.waitForIdle(); model.operationsMessage.value != null }
+                assertEquals(LanguageManager.getTranslation("vm_backup_not_saved", "KO").format(refusal.message), model.operationsMessage.value)
+                assertEquals(made, model.madeBackup.value)
+            }
+            assertEquals(0, closed)
+
+            val file = ByteArrayOutputStream()
+            val uri = Uri.parse("content://files.test/ok")
+            resolver.registerOutputStreamSupplier(uri) { file }
+            model.saveBackupFile(uri) { closed++ }
+            compose.waitUntil(20_000) { compose.waitForIdle(); closed == 1 }
+            assertEquals(made, file.toString("UTF-8"))
+            assertEquals("", model.madeBackup.value)
+        }
+    }
+
+    /** 글자를 키워 쓰는 사람: 세 자리 장 번호도 긴 책 이름도 서로 밀어내지 않고, 이름이 줄 가운데서 끊기지 않는다. 기기에서 고를 수 있는 가장 큰 두 배로 본다. */
+    @Test
+    fun largeLetters_keepTheChapterHeadReadable() {
+        RuntimeEnvironment.setFontScale(2f)
+        returning("시편", 119)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            wait("passage_1")
+            scenario.onActivity { assertEquals(2f, it.resources.configuration.fontScale) }
+            shot("23_large_letters")
+            for ((book, chapter) in listOf("시편" to 119, "고린도전서" to 16, "데살로니가전서" to 5)) {
+                scenario.onActivity { ViewModelProvider(it)[BibleViewModel::class.java].selectBook(book, chapter) }
+                compose.waitUntil(20_000) { compose.waitForIdle(); compose.onAllNodes(hasTestTag("chapter_book_name") and hasText(book), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                val name = compose.onNodeWithTag("chapter_book_name", useUnmergedTree = true)
+                val laid = mutableListOf<TextLayoutResult>()
+                name.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(laid) }
+                assertEquals(book, 1, laid.single().lineCount)
+                val number = compose.onNodeWithTag("chapter_selector_card").fetchSemanticsNode().boundsInRoot
+                val end = name.fetchSemanticsNode().positionInRoot.x + laid.single().getLineRight(0)
+                assertTrue("$book: $end / $number", end <= number.left && number.right <= compose.onRoot().fetchSemanticsNode().boundsInRoot.right)
+            }
+            shot("24_large_long_name")
         }
     }
 
@@ -260,6 +367,9 @@ class ScreensTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             wait("passage_1")
             shot("20_wide_reader")
+            compose.onNodeWithTag("scripture_list").performScrollToNode(hasTestTag("next_chapter"))
+            shot("25_wide_chapter_end")
+            compose.onNodeWithTag("scripture_list").performScrollToIndex(0)
             tap("reader_open_gallery")
             wait("window_gallery")
             shot("21_wide_corridor")

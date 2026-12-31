@@ -522,8 +522,8 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** 만든 백업을 사용자가 고른 파일에 쓴다. */
-    fun saveBackupFile(uri: android.net.Uri) {
+    /** 만든 백업을 사용자가 고른 파일에 쓴다. 다 쓴 뒤에만 [onSaved] 를 부르고, 못 쓰면 만든 백업을 그대로 둔다. */
+    fun saveBackupFile(uri: android.net.Uri, onSaved: () -> Unit = {}) {
         val payload = _madeBackup.value
         // 파일을 고르는 사이 앱이 정리되면 만든 백업도 사라진다. 빈 파일을 백업으로 믿지 않게 알린다.
         if (payload.isEmpty()) return setOperationsMessage(text("vm_backup_lost"))
@@ -532,10 +532,12 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
                 BackupFile.write(getApplication<Application>().contentResolver, uri, payload)
                 dropMadeBackup()
                 setOperationsMessage(text("vm_backup_saved"))
-            } catch (e: java.io.IOException) {
-                setOperationsMessage(text("vm_backup_failed", e.localizedMessage ?: e.javaClass.simpleName))
-            } catch (e: SecurityException) {
-                setOperationsMessage(text("vm_backup_failed", e.localizedMessage ?: e.javaClass.simpleName))
+                onSaved()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 파일 앱마다 못 쓰는 까닭을 다른 예외로 알린다(IOException, SecurityException, IllegalArgumentException, UnsupportedOperationException).
+                setOperationsMessage(text("vm_backup_not_saved", e.localizedMessage ?: e.javaClass.simpleName))
             }
         }
     }
@@ -545,9 +547,10 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 onRead(BackupFile.read(getApplication<Application>().contentResolver, uri))
-            } catch (e: java.io.IOException) {
-                setOperationsMessage(text("vm_backup_unreadable"))
-            } catch (e: SecurityException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("BibleViewModel", "backup file unreadable", e)
                 setOperationsMessage(text("vm_backup_unreadable"))
             }
         }

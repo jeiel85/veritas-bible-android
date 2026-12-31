@@ -79,6 +79,7 @@ internal fun VersePalette(
     val last = verses.last()
     val reference = "${if (english) first.bookEn else first.book} ${first.chapter}:${first.verse}" + if (last.id != first.id) "-${last.verse}" else ""
     val common = verses.map { it.highlightColor }.distinct().singleOrNull()
+    val mode = TranslationMode.fromName(viewModel.translationMode.collectAsState().value)
     var noting by rememberSaveable { mutableStateOf(false) }
     val chooser = tr("reader_share_chooser")
     val copiedOne = tr("reader_copied_single")
@@ -144,13 +145,15 @@ internal fun VersePalette(
                 }
                 StoneButton(tr("reader_note_btn"), accent, false, each.testTag("action_memo_button"), enabled = verses.size == 1) { noting = true }
                 StoneButton(tr("reader_copy_btn"), accent, false, each) {
-                    val body = verses.joinToString(" ") { typeset(if (english) it.textEn else it.text) }
+                    // 화면에 보이는 언어로 옮긴다. 둘 다 보고 있으면 앱의 언어를 따른다.
+                    val inEnglish = if (mode == TranslationMode.COMBINED) english else mode == TranslationMode.ENGLISH
+                    val body = verses.joinToString(" ") { typeset(if (inEnglish || missingKorean(it)) it.textEn else it.text) }
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(reference, "[$reference] $body"))
                     viewModel.setOperationsMessage(if (verses.size == 1) copiedOne else copiedMany)
                     onClear()
                 }
                 StoneButton(tr("reader_share_btn"), accent, false, each) {
-                    val ko = verses.joinToString("\n") { "${it.verse} ${typeset(it.text)}" }
+                    val ko = verses.joinToString("\n") { "${it.verse} ${typeset(if (missingKorean(it)) it.textEn else it.text)}" }
                     val en = verses.joinToString(" ") { it.textEn }
                     val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "[$reference]\n$ko\n($en)") }
                     context.startActivity(Intent.createChooser(send, chooser))

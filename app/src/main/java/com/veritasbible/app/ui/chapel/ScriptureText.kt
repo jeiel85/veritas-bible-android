@@ -45,11 +45,17 @@ import androidx.compose.ui.unit.sp
 import com.veritasbible.app.data.BibleVerse
 import com.veritasbible.app.ui.VerseTarget
 
-/** 본문에서 한 덩어리로 짜는 절들. */
-data class Passage(val verses: List<BibleVerse>) {
+/** 본문에서 한 덩어리로 짜는 절들. [goesOn] 이면 같은 단락이 다음 덩어리로 이어지므로 사이를 띄우지 않는다. */
+data class Passage(val verses: List<BibleVerse>, val goesOn: Boolean = false) {
     val key: Int get() = verses.first().id
     operator fun contains(verse: Int): Boolean = verses.any { it.verse == verse }
 }
+
+/**
+ * 한 덩어리에 담는 절의 수. 절마다 화면 읽기 동작을 하나씩 다는데, 한 노드에 32개가 되면 Compose 가 예외를 던진다.
+ * 이름과 성읍을 길게 늘어놓은 단락(민수기 26장, 여호수아 15장 등)이 이 수를 넘는다.
+ */
+const val PASSAGE_VERSES = 24
 
 /** 단락 시작 표시에서 끊는다. 첫 절은 표시가 없어도 새 단락이다. */
 fun passagesOf(verses: List<BibleVerse>, verseByVerse: Boolean): List<Passage> {
@@ -58,7 +64,10 @@ fun passagesOf(verses: List<BibleVerse>, verseByVerse: Boolean): List<Passage> {
     for (v in verses) {
         if (out.isEmpty() || v.paragraphStart) out += mutableListOf(v) else out.last() += v
     }
-    return out.map { Passage(it) }
+    return out.flatMap { paragraph ->
+        val parts = paragraph.chunked(PASSAGE_VERSES)
+        parts.mapIndexed { i, part -> Passage(part, goesOn = i < parts.lastIndex) }
+    }
 }
 
 /**

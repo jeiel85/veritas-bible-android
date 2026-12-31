@@ -3,9 +3,18 @@ package com.veritasbible.app.ui.chapel
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Region
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -28,6 +37,22 @@ class ChapelLogicTest {
         val out = sortedMapOf<Int, MutableSet<Int>>()
         for (i in 0 until verses.length()) verses.getJSONObject(i).let { out.getOrPut(it.getInt("b")) { mutableSetOf() } += it.getInt("c") }
         return out.mapValues { it.value.size }
+    }
+
+    /** 장 끝의 다음 장 띠에서 유리가 자리 밖으로 넘쳐 본문을 덮은 적이 있다. */
+    @Test
+    fun glass_staysInsideItsPlace() {
+        val image = ImageBitmap(120, 180).also { Canvas(it).drawRect(0f, 0f, 120f, 180f, Paint().apply { color = Color.White }) }
+        val glass = GlassPicture(image, ByteArray(4) { 1 }, 2, 2)
+        val out = ImageBitmap(200, 200)
+        for (reveal in listOf(0f, .5f, 1f)) CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(out), Size(200f, 200f)) {
+            translate(60f, 80f) { drawGlass(glass, null, cameraFor(Offset(.5f, .5f), .6f, .5f), Size(80f, 40f), reveal) }
+        }
+        val pixels = out.toPixelMap()
+        for (y in 0 until 200) for (x in 0 until 200) {
+            val inside = x in 60 until 140 && y in 80 until 120
+            assertEquals("$x, $y", inside, pixels[x, y].alpha > 0f)
+        }
     }
 
     @Test

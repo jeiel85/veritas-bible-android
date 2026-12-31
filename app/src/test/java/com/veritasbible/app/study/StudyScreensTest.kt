@@ -49,6 +49,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -98,14 +99,14 @@ class StudyScreensTest {
     }
 
     /** 요한복음 3장을 읽던 사람으로 앱을 열고 [prepare] 가 넣은 연구를 연다. */
-    private fun openStudy(language: String = "KO", wall: String = "COSMIC_NIGHT", theme: String = "DARK", prepare: suspend () -> String, walk: (String) -> Unit) {
+    private fun openStudy(language: String = "KO", wall: String = "COSMIC_NIGHT", theme: String = "DARK", prepare: suspend () -> String, walk: ActivityScenario<MainActivity>.(String) -> Unit) {
         prefs.edit().clear().putString("app_language", language).putBoolean("onboarding_completed", true)
             .putString("reader_last_book", "요한복음").putInt("reader_last_chapter", 3)
             .putString("reader_theme", wall).putString("theme_mode", theme).putString("reader_translation_mode", "KOREAN").commit()
         ActivityScenario.launch(MainActivity::class.java).use {
             // 본문이 보이면 성경이 DB 에 다 담긴 것이다.
             wait("passage_1")
-            walk(runBlocking { prepare() })
+            it.walk(runBlocking { prepare() })
         }
     }
 
@@ -196,6 +197,25 @@ class StudyScreensTest {
         assertEquals(MarkType.SUBJECT to MarkType.VERB, subject.markType to verb.markType)
         until {
             runBlocking { db.studyMarkupLinkDao().observeBySession(john).first() }.any { it.fromMarkupId == subject.id && it.toMarkupId == verb.id && it.linkType == LinkType.SUBJECT_VERB }
+        }
+    }
+
+    /** 세로에서는 본문 아래에, 가로에서는 본문 옆에 단계가 놓인다. 자리가 바뀌어도 저장하기 전의 글이 남는다. */
+    @Test
+    @Config(qualifiers = "ko-w800dp-h1280dp-port-xhdpi")
+    fun tablet_keepsTheWritingWhenTurned() = openStudy(prepare = { StudySample.fill(db) }) { john ->
+        tap("tab_study")
+        tap("study_session_card_$john")
+        wait("study_passage")
+        tap(StudyStep.APPLICATION.tag)
+        wait("study_application_truth")
+        compose.onNodeWithTag("study_application_truth").performScrollTo().performTextInput("성령으로 난다")
+        for (turned in listOf("ko-w1280dp-h800dp-land-xhdpi", "ko-w800dp-h1280dp-port-xhdpi")) {
+            RuntimeEnvironment.setQualifiers(turned)
+            recreate()
+            wait("study_application_truth")
+            compose.waitForIdle()
+            compose.onNodeWithTag("study_application_truth").performScrollTo().assertTextContains("성령으로 난다")
         }
     }
 
