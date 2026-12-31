@@ -56,7 +56,7 @@ play_store/
   assets/         Play Console 아이콘 및 피처 그래픽
   listing/        스토어 등록 문구
   release_notes/  Play Console 릴리즈 노트
-  screenshots/    휴대전화 스크린샷
+  screenshots/    휴대전화·태블릿 스크린샷(tools/store/screenshots.py 가 화면 시험 그림에서 옮긴다)
 ```
 
 ## 개발 실행
@@ -83,7 +83,7 @@ play_store/
 - 피처 그래픽: `play_store/assets/feature_graphic_1024x500.png`
 - 개인정보 처리 방침: `docs/privacy.html`, `play_store/PRIVACY_POLICY.md`
 - 한국어/영어 등록정보: `play_store/listing/ko-KR/`, `play_store/listing/en-US/`
-- 휴대전화 스크린샷: `play_store/screenshots/`
+- 스크린샷: `play_store/screenshots/phone/`, `play_store/screenshots/tablet/`
 
 ## 새 버전 만들기
 

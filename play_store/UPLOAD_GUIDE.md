@@ -14,7 +14,8 @@ Play Console: <https://play.google.com/console/>
 | 릴리즈 노트 (한·영) | `~/Desktop/veritas-bible-v1.0.0-release-notes.txt` |
 | 앱 아이콘 512×512 | `play_store/assets/play_store_icon_512.png` |
 | 피처 그래픽 1024×500 | `play_store/assets/feature_graphic_1024x500.png` |
-| 휴대전화 스크린샷 8장 | `play_store/screenshots/01..08_*.png` (1080×2340) |
+| 휴대전화 스크린샷 8장 | `play_store/screenshots/phone/*.png` (1080×2160) |
+| 태블릿 스크린샷 3장 | `play_store/screenshots/tablet/*.png` (2560×1600) |
 | 개인정보 처리방침 URL | <https://jeiel85.github.io/veritas-bible/privacy.html> |
 | 한국어 등록정보 | `play_store/listing/ko-KR/` |
 | 영어 등록정보 | `play_store/listing/en-US/` |
@@ -103,11 +104,12 @@ Play Console: <https://play.google.com/console/>
 | 필드 | 값 | 출처 |
 |---|---|---|
 | 앱 이름 | `Veritas Bible — 오프라인 한영 성경` | `play_store/listing/ko-KR/title.txt` |
-| 간단한 설명 | `오프라인 한·영 성경. 묵상 노트와 하이라이트는 기기에만 저장.` | `short_description.txt` |
+| 간단한 설명 | `예순여섯 개의 스테인드글라스 창으로 읽는 한국어·영어 성경. 인터넷 없이 읽고 연구합니다.` | `short_description.txt` |
 | 자세한 설명 | (전체 본문) | `full_description.txt` |
 | 앱 아이콘 (512×512) | `play_store/assets/play_store_icon_512.png` | |
 | 그래픽 이미지 (1024×500) | `play_store/assets/feature_graphic_1024x500.png` | |
-| 휴대전화 스크린샷 | `play_store/screenshots/01_onboarding_welcome.png` ~ `08_settings.png` (8장) | |
+| 휴대전화 스크린샷 | `play_store/screenshots/phone/` 8장, 파일 이름 순서대로 | |
+| 태블릿 스크린샷 | `play_store/screenshots/tablet/` 3장 (7인치·10인치 같은 그림) | |
 | 앱 카테고리 | `도서/참고자료` | |
 | 태그 | `성경`, `오프라인`, `묵상`, `한영` | |
 | 이메일 | `pedaiah85@gmail.com` | |
