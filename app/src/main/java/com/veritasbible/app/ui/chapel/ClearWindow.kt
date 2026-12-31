@@ -62,7 +62,7 @@ fun wholeCamera(aspect: Float): Rect = cameraFor(Offset(0.5f, 0.5f), 1f, aspect)
 /** 책을 읽어 나가면 창 앞에서 조금씩 자리를 옮긴다. 첫 장은 왼쪽, 끝 장은 오른쪽에 선다. */
 fun chapterCamera(chapter: Int, chapters: Int, aspect: Float, width: Float = 0.82f): Rect {
     val along = if (chapters <= 1) .5f else (chapter - 1).coerceIn(0, chapters - 1) / (chapters - 1f)
-    return cameraFor(Offset(.36f + .28f * along, .47f + .06f * along), width, aspect)
+    return cameraFor(Offset(.36f + .28f * along, .54f + .04f * along), width, aspect)
 }
 
 fun lerpRect(a: Rect, b: Rect, t: Float) = Rect(

@@ -226,7 +226,11 @@ private fun BeforeWindow(
     val english = isEnglishUi()
     val view by rememberView(window.bookId)
     val clear = remember(read) { readLevel(read) }
-    val light = remember(window, read) { sashLight(window.sash, 1.2f, clear) }
+    // 칸이 잘면 볕이 점무늬로 보이므로 큰 칸 몇 개로 뭉뚱그린다.
+    val light = remember(window, read) {
+        if (window.chapters <= 36) sashLight(window.sash, 1.2f, clear)
+        else sashLight(Sash.plain(1.2f), 1.2f) { read.size.toFloat() / window.chapters }
+    }
     val slant = rememberSunSlant()
     val density = LocalDensity.current
     val mark = chapel.legible(window.accent)
@@ -293,7 +297,7 @@ private fun BeforeWindow(
                         if (on || lit) Box(Modifier.fillMaxSize().drawBehind {
                             val r = (fs * .98f).dp.toPx().coerceAtMost(size.width / 2)
                             if (on) drawCircle(mark, r)
-                            else drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = .40f), .55f to Color.Black.copy(alpha = .26f), 1f to Color.Transparent, center = center, radius = r * 1.15f), r * 1.15f)
+                            else drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = .32f), .55f to Color.Black.copy(alpha = .17f), 1f to Color.Transparent, center = center, radius = r), r)
                         })
                         Text(
                             chapter.toString(),
