@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -54,6 +55,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -69,6 +73,7 @@ import com.veritasbible.app.ui.chapel.Ui
 import com.veritasbible.app.ui.chapel.drawShard
 import com.veritasbible.app.ui.chapel.lancetPath
 import com.veritasbible.app.ui.chapel.legible
+import com.veritasbible.app.ui.screens.StoneButton
 import com.veritasbible.app.ui.tr
 import com.veritasbible.app.ui.trf
 import kotlinx.coroutines.delay
@@ -79,6 +84,10 @@ internal val PanelWidth = 680.dp
 internal fun serif(size: Int, color: Color, bold: Boolean = false, line: Float = 1.6f) = TextStyle(
     fontFamily = Scripture, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, fontSize = size.sp, lineHeight = (size * line).sp, color = color
 )
+
+/** 제목은 낱말 가운데서 끊지 않는다. */
+internal fun headline(size: Int, color: Color, line: Float = 1.42f) =
+    serif(size, color, bold = true, line = line).copy(lineBreak = LineBreak.Heading, localeList = LocaleList(Locale("ko")))
 
 internal fun plain(size: Int, color: Color, bold: Boolean = false) = TextStyle(
     fontFamily = Ui, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, fontSize = size.sp, lineHeight = (size * 1.5f).sp, color = color
@@ -170,7 +179,7 @@ internal fun LitText(text: String, light: Color, modifier: Modifier = Modifier, 
 internal fun PanelTitle(text: String, note: String? = null, modifier: Modifier = Modifier) {
     val chapel = LocalChapel.current
     Column(modifier) {
-        Text(text, Modifier.semantics { heading() }, style = serif(21, chapel.ink, bold = true, line = 1.45f))
+        Text(text, Modifier.semantics { heading() }, style = headline(21, chapel.ink, 1.45f))
         if (note != null) Text(note, Modifier.padding(top = 5.dp), style = plain(14, chapel.soft))
     }
 }
@@ -216,6 +225,25 @@ internal fun CarvedArea(
             }
         }
     )
+}
+
+/**
+ * 새로 적는 자리. 적어 둔 것이 있으면 접혀 있어서 글이 먼저 보인다.
+ *
+ * [add] 단추는 접혀 있을 때는 자리를 펴고, 펴 있을 때는 저장한다. 저장한 뒤에도 이어 적도록 펴 둔다.
+ */
+@Composable
+internal fun WritingPlace(add: String, tag: String, empty: Boolean, enabled: Boolean = true, onAdd: () -> Unit, fields: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val writing = open || empty
+    Column(Modifier.padding(top = 20.dp)) {
+        AnimatedVisibility(writing) { Column(Modifier.padding(bottom = 18.dp), content = fields) }
+        StoneButton(add, MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag(if (writing) tag else "${tag}_open"), enabled = enabled || !writing) {
+            if (writing) onAdd()
+            open = true
+        }
+        if (open && !empty) TextButton({ open = false }, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) { Text(tr("common_close")) }
+    }
 }
 
 /** 숫자 하나를 쓰는 작은 칸. */

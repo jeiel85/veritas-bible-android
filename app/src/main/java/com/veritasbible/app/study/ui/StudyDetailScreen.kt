@@ -236,7 +236,7 @@ private fun ColumnScope.HungWindow(session: StudySession, range: String, window:
             )
             Column(Modifier.weight(1f).height(height).padding(start = 22.dp, end = 24.dp), verticalArrangement = Arrangement.Bottom) {
                 Text(range, style = plain(14, MaterialTheme.colorScheme.primary, bold = true))
-                Text(session.title, Modifier.semantics { heading() }, maxLines = 3, overflow = TextOverflow.Ellipsis, style = serif(27, chapel.ink, bold = true, line = 1.36f))
+                Text(session.title, Modifier.semantics { heading() }, maxLines = 3, overflow = TextOverflow.Ellipsis, style = headline(27, chapel.ink, 1.36f))
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { passage() }

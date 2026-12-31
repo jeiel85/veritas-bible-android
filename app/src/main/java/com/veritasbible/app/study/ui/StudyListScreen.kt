@@ -101,18 +101,16 @@ private fun Latest(session: StudySession, window: BookWindow?, written: Set<Stud
     Column {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = tr("study_open"), onClick = onOpen).testTag("study_session_card_${session.id}")
-                .drawBehind { if (light != null) drawSpill(chapel, light, Offset(5.dp.toPx(), 208.dp.toPx()), 108.dp.toPx(), 150.dp.toPx(), slant * .7f, .8f) }
-                .padding(top = 14.dp, bottom = 40.dp)
+                .drawBehind { if (light != null) drawSpill(chapel, light, Offset(5.dp.toPx(), 208.dp.toPx()), 108.dp.toPx(), 84.dp.toPx(), slant * .7f, .85f) }
+                .padding(top = 14.dp, bottom = 62.dp)
         ) {
             PaneWindow(session.bookId, session.startChapter, Modifier.size(118.dp, 194.dp))
             Column(Modifier.weight(1f).padding(start = 22.dp)) {
-                Row {
-                    Column(Modifier.weight(1f).padding(top = 10.dp)) {
-                        Text(formatRange(session, LocalAppLanguage.current), style = plain(14, window?.let { chapel.legible(it.accent) } ?: chapel.soft, bold = true))
-                        Text(session.title, Modifier.padding(top = 2.dp), maxLines = 3, overflow = TextOverflow.Ellipsis, style = serif(25, chapel.ink, bold = true, line = 1.38f))
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(formatRange(session, LocalAppLanguage.current), Modifier.weight(1f), style = plain(14, window?.let { chapel.legible(it.accent) } ?: chapel.soft, bold = true))
                     DeleteAction(Modifier.testTag("study_session_delete_${session.id}"), onDelete)
                 }
+                Text(session.title, maxLines = 3, overflow = TextOverflow.Ellipsis, style = headline(25, chapel.ink, 1.38f))
                 NineLights(written, window, Modifier.padding(top = 14.dp))
                 Whereabouts(session, Modifier.padding(top = 10.dp))
                 if (session.mainTheme.isNotBlank()) Text(session.mainTheme, Modifier.padding(top = 12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis, style = serif(17, chapel.ink, line = 1.65f))
@@ -131,7 +129,7 @@ private fun StudyRow(session: StudySession, window: BookWindow?, written: Set<St
         PaneWindow(session.bookId, session.startChapter, Modifier.size(56.dp, 90.dp))
         Column(Modifier.weight(1f).padding(start = 18.dp)) {
             Text(formatRange(session, LocalAppLanguage.current), style = plain(13, window?.let { chapel.legible(it.accent) } ?: chapel.soft, bold = true))
-            Text(session.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = serif(18, chapel.ink, bold = true, line = 1.45f))
+            Text(session.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = headline(18, chapel.ink, 1.45f))
             NineLights(written, window, Modifier.padding(top = 9.dp))
             Whereabouts(session, Modifier.padding(top = 7.dp))
             if (session.mainTheme.isNotBlank()) Text(session.mainTheme, Modifier.padding(top = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = serif(15, chapel.soft, line = 1.65f))

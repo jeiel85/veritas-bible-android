@@ -12,7 +12,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,13 +83,13 @@ fun StudyCreateDialog(
         StudyDialog(
             tr("study_create_dialog_title"), onDismiss,
             confirm = {
-                TextButton({
+                StoneButton(tr("study_create_confirm"), MaterialTheme.colorScheme.primary, true, Modifier.testTag("study_create_confirm")) {
                     studyViewModel.createSession(
                         title = typed?.takeIf { it.isNotBlank() } ?: given, book = start.book, bookEn = start.bookEn, bookId = start.bookId,
                         startChapter = start.chapter, startVerse = start.verse, endChapter = end.chapter, endVerse = end.verse, onCreated = onCreated
                     )
                     onDismiss()
-                }, Modifier.testTag("study_create_confirm")) { Text(tr("study_create_confirm")) }
+                }
             }
         ) {
             Column(Modifier.verticalScroll(rememberScrollState())) {

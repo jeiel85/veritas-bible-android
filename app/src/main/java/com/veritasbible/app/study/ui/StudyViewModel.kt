@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * 연구 모듈 ViewModel.
@@ -174,11 +176,16 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         _message.value = LanguageManager.getTranslation(key, prefs.getString("app_language", "SYSTEM") ?: "SYSTEM")
     }
 
-    /** 저장소 일을 하나 한다. 실패하면 [failedKey] 로 짧게 알리고 원인은 기록에 남긴다. */
+    /**
+     * 저장소 일을 하나 한다. 실패하면 [failedKey] 로 짧게 알리고 원인은 기록에 남긴다.
+     *
+     * 연구 한 줄을 읽어 고쳐 쓰는 일이 겹치면 먼저 쓴 글이 지워지므로 부른 차례대로 하나씩 한다.
+     */
+    private val turn = Mutex()
     private fun work(failedKey: String, block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                block()
+                turn.withLock { block() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

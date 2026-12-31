@@ -49,12 +49,12 @@ object MarkupTheme {
         MarkType.REQUEST to Color(0xFFF590BC),
         MarkType.STATEMENT to Color(0xFF8A5228),
         MarkType.NARRATIVE to Color(0xFF58AB22),
-        MarkType.CAUSE to Color(0xFF3B2BB8),
+        MarkType.CAUSE to Color(0xFF4636C8),
         MarkType.RESULT to Color(0xFF00795F),
-        MarkType.CONTRAST to Color(0xFF23262F),
+        MarkType.CONTRAST to Color(0xFF3A4050),
         MarkType.PURPOSE to Color(0xFF6BB1F5),
         MarkType.CONDITION to Color(0xFF8E8A00),
-        MarkType.BASIS to Color(0xFF6A7078),
+        MarkType.BASIS to Color(0xFF7A8088),
         MarkType.DEFINITION to Color(0xFFA67CE6),
         MarkType.APPLICATION_CLUE to Color(0xFFFF7F6A)
     )

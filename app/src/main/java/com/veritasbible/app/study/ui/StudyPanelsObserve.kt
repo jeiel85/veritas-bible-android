@@ -171,7 +171,7 @@ internal fun MarkupPanel(session: StudySession, verses: List<BibleVerse>, viewMo
             StoneButton(tr("study_markup_add"), light, true, Modifier.fillMaxWidth().testTag("study_markup_add_button"), enabled = verses.isNotEmpty()) { adding = true }
         }
         if (markups.isEmpty()) part("none", top = 18.dp) { Quiet(tr("study_markup_empty")) }
-        parts(markups, { it.id }, top = 10.dp) { MarkRow(it, { memoOf = it }, { typeOf = it }) { deleting = it } }
+        parts(markups, { it.id }, top = 6.dp) { MarkRow(it, { memoOf = it }, { typeOf = it }) { deleting = it } }
 
         part("link", top = 40.dp) {
             PanelTitle(tr("study_structure_section_title"), tr("study_structure_section_desc"))
@@ -239,16 +239,16 @@ internal fun MarkupPanel(session: StudySession, verses: List<BibleVerse>, viewMo
 private fun MarkRow(markup: StudyMarkup, onMemo: () -> Unit, onType: () -> Unit, onDelete: () -> Unit) {
     val chapel = LocalChapel.current
     val light = markLight(markup.markType)
-    Row(Modifier.testTag("study_markup_item_${markup.id}").padding(vertical = 4.dp)) {
-        Column(Modifier.weight(1f).padding(top = 6.dp)) {
-            LitText(markup.selectedText, light)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.testTag("study_markup_item_${markup.id}")) {
+        Column(Modifier.weight(1f)) {
+            Row(Modifier.defaultMinSize(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                LitText(markup.selectedText, light, Modifier.weight(1f, fill = false).padding(end = 10.dp))
                 // 종류 이름을 누르면 바꿀 수 있다.
                 Text(
                     tr("mark_type_${markup.markType}"), style = plain(13, chapel.legible(light), bold = true),
-                    modifier = Modifier.clickable(role = Role.Button, onClickLabel = tr("study_markup_change_type"), onClick = onType).defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).wrapContentHeight().padding(horizontal = 3.dp)
+                    modifier = Modifier.clickable(role = Role.Button, onClickLabel = tr("study_markup_change_type"), onClick = onType).defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).wrapContentHeight().padding(horizontal = 6.dp)
                 )
-                Text("${markup.chapter}:${markup.verse}", Modifier.padding(start = 8.dp), style = plain(13, chapel.faint))
+                Text("${markup.chapter}:${markup.verse}", Modifier.padding(start = 4.dp), style = plain(13, chapel.faint))
             }
             if (!markup.memo.isNullOrBlank()) Text(markup.memo, Modifier.padding(start = 3.dp, bottom = 6.dp), style = serif(16, chapel.soft, line = 1.65f))
         }
@@ -309,29 +309,28 @@ internal fun DivisionPanel(session: StudySession, verses: List<BibleVerse>, view
         part("head") {
             PanelTitle(tr("study_division_form_title"), tr("study_division_desc"))
             if (divisions.isNotEmpty() && verses.isNotEmpty()) DivisionStrip(verses, divisions, Modifier.padding(top = 20.dp))
-            Spacer(Modifier.height(20.dp))
-            CarvedArea(tr("study_division_title_label"), title, { title = it }, tag = "study_division_title", lines = 1)
-            SmallLabel(tr("study_outline_range"), Modifier.padding(top = 16.dp, bottom = 7.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val cell = Modifier.width(56.dp)
-                NumberCell(tr("study_division_start_chapter"), startChapter, { startChapter = it }, cell)
-                RangeMark(":")
-                NumberCell(tr("study_division_start_verse"), startVerse, { startVerse = it }, cell)
-                RangeMark("–", 26)
-                NumberCell(tr("study_division_end_chapter"), endChapter, { endChapter = it }, cell)
-                RangeMark(":")
-                NumberCell(tr("study_division_end_verse"), endVerse, { endVerse = it }, cell)
-            }
-            Spacer(Modifier.height(16.dp))
-            CarvedArea(tr("study_division_summary_label"), summary, { summary = it })
-            Spacer(Modifier.height(16.dp))
-            StoneButton(tr("study_division_add"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_division_add"), enabled = title.isNotBlank()) {
+            WritingPlace(tr("study_division_add"), "study_division_add", divisions.isEmpty(), title.isNotBlank(), {
                 viewModel.addDivision(
                     session.id, title, startChapter.toIntOrNull() ?: session.startChapter, startVerse.toIntOrNull() ?: session.startVerse,
                     endChapter.toIntOrNull() ?: session.endChapter, endVerse.toIntOrNull() ?: session.endVerse, summary
                 )
                 title = ""
                 summary = ""
+            }) {
+                CarvedArea(tr("study_division_title_label"), title, { title = it }, tag = "study_division_title", lines = 1)
+                SmallLabel(tr("study_outline_range"), Modifier.padding(top = 16.dp, bottom = 7.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val cell = Modifier.width(56.dp)
+                    NumberCell(tr("study_division_start_chapter"), startChapter, { startChapter = it }, cell)
+                    RangeMark(":")
+                    NumberCell(tr("study_division_start_verse"), startVerse, { startVerse = it }, cell)
+                    RangeMark("–", 26)
+                    NumberCell(tr("study_division_end_chapter"), endChapter, { endChapter = it }, cell)
+                    RangeMark(":")
+                    NumberCell(tr("study_division_end_verse"), endVerse, { endVerse = it }, cell)
+                }
+                Spacer(Modifier.height(16.dp))
+                CarvedArea(tr("study_division_summary_label"), summary, { summary = it })
             }
         }
         if (divisions.isEmpty()) part("none", top = 18.dp) { Quiet(tr("study_division_empty")) }

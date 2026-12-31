@@ -67,20 +67,7 @@ internal fun OutlinePanel(session: StudySession, viewModel: StudyViewModel) {
     StudyPanel {
         part("head") {
             PanelTitle(tr("study_outline_title"), tr("study_outline_desc"))
-            Spacer(Modifier.height(18.dp))
-            Choice((0..3).map { "$it" to tr("study_outline_level_$it") }, "$level", MaterialTheme.colorScheme.primary, "study_outline_level") { level = it.toInt() }
-            Spacer(Modifier.height(16.dp))
-            CarvedArea(tr("study_outline_node_title"), title, { title = it }, tag = "study_outline_title_input", lines = 1, size = 19)
-            Spacer(Modifier.height(14.dp))
-            CarvedArea(tr("study_outline_range"), range, { range = it }, lines = 1)
-            Spacer(Modifier.height(14.dp))
-            CarvedArea(tr("study_outline_summary"), summary, { summary = it })
-            if (divisions.isNotEmpty()) {
-                SmallLabel(tr("study_outline_link_division"), Modifier.padding(top = 16.dp, bottom = 4.dp))
-                DivisionChips(divisions, setOfNotNull(divisionId), false, "study_outline_div") { divisionId = if (divisionId == it) null else it }
-            }
-            Spacer(Modifier.height(16.dp))
-            StoneButton(tr("study_outline_add"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_outline_add")) {
+            WritingPlace(tr("study_outline_add"), "study_outline_add", nodes.isEmpty(), onAdd = {
                 viewModel.addOutlineNode(session.id, title, level, verseRange = range, summary = summary, linkedDivisionId = divisionId)
                 if (title.isNotBlank()) {
                     title = ""
@@ -88,6 +75,18 @@ internal fun OutlinePanel(session: StudySession, viewModel: StudyViewModel) {
                     range = ""
                     summary = ""
                     divisionId = null
+                }
+            }) {
+                Choice((0..3).map { "$it" to tr("study_outline_level_$it") }, "$level", MaterialTheme.colorScheme.primary, "study_outline_level") { level = it.toInt() }
+                Spacer(Modifier.height(16.dp))
+                CarvedArea(tr("study_outline_node_title"), title, { title = it }, tag = "study_outline_title_input", lines = 1, size = 19)
+                Spacer(Modifier.height(14.dp))
+                CarvedArea(tr("study_outline_range"), range, { range = it }, lines = 1)
+                Spacer(Modifier.height(14.dp))
+                CarvedArea(tr("study_outline_summary"), summary, { summary = it })
+                if (divisions.isNotEmpty()) {
+                    SmallLabel(tr("study_outline_link_division"), Modifier.padding(top = 16.dp, bottom = 4.dp))
+                    DivisionChips(divisions, setOfNotNull(divisionId), false, "study_outline_div") { divisionId = if (divisionId == it) null else it }
                 }
             }
         }
@@ -298,7 +297,7 @@ private fun ReportText(markdown: String) {
     markdown.lines().forEach { line ->
         when {
             line.isBlank() -> Unit
-            line.startsWith("# ") -> Text(marked(line.drop(2)), Modifier.padding(bottom = 8.dp).semantics { heading() }, style = serif(25, chapel.ink, bold = true, line = 1.4f))
+            line.startsWith("# ") -> Text(marked(line.drop(2)), Modifier.padding(bottom = 8.dp).semantics { heading() }, style = headline(25, chapel.ink, 1.4f))
             line.startsWith("## ") -> Text(marked(line.drop(3)), Modifier.padding(top = 26.dp, bottom = 4.dp).semantics { heading() }, style = serif(18, light, bold = true, line = 1.5f))
             line.startsWith("### ") -> Text(marked(line.drop(4)), Modifier.padding(top = 10.dp), style = serif(17, chapel.ink, bold = true))
             line.startsWith("> ") -> Text(marked(line.drop(2)), style = plain(14, chapel.faint))

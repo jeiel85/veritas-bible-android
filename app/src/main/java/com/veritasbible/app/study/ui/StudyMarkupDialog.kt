@@ -42,7 +42,7 @@ internal fun StoneSheet(title: String, onDismiss: () -> Unit, modifier: Modifier
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier.padding(horizontal = 14.dp, vertical = 20.dp).widthIn(max = 620.dp).fillMaxWidth(), shape = RoundedCornerShape(4.dp), color = LocalChapel.current.raised) {
             Column {
-                Text(title, Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp).semantics { heading() }, style = serif(21, LocalChapel.current.ink, bold = true, line = 1.4f))
+                Text(title, Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp).semantics { heading() }, style = headline(21, LocalChapel.current.ink, 1.4f))
                 content()
                 Groove()
                 Row(

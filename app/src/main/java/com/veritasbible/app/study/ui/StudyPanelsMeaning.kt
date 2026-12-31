@@ -71,13 +71,10 @@ internal fun InterpretationPanel(session: StudySession, viewModel: StudyViewMode
     StudyPanel {
         part("head") {
             PanelTitle(tr("study_interpretation_title"), tr("study_interpretation_desc"))
-            Spacer(Modifier.height(20.dp))
-            InterpretationFields(draft, markups, true, "study_interp_link") { draft = it }
-            Spacer(Modifier.height(16.dp))
-            StoneButton(tr("study_interpretation_add"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_interp_add")) {
+            WritingPlace(tr("study_interpretation_add"), "study_interp_add", notes.isEmpty(), onAdd = {
                 viewModel.addInterpretation(session.id, draft.keyword, draft.plainMeaning, draft.contextualMeaning, draft.evidence, draft.crossRefs, draft.conclusion, draft.linkedMarkupId)
                 draft = StudyInterpretation(sessionId = session.id)
-            }
+            }) { InterpretationFields(draft, markups, true, "study_interp_link") { draft = it } }
         }
         if (notes.isEmpty()) part("none", top = 18.dp) { Quiet(tr("study_interpretation_empty")) }
         parts(notes, { it.id }, top = 30.dp) { note -> InterpretationNote(note, markups, { viewModel.updateInterpretation(it) }) { deleting = note } }
@@ -254,14 +251,11 @@ internal fun PropositionPanel(session: StudySession, viewModel: StudyViewModel) 
     StudyPanel {
         part("head") {
             PanelTitle(tr("study_proposition_title"), tr("study_proposition_desc"))
-            Spacer(Modifier.height(20.dp))
-            PropositionFields(draft, markups, divisions, true, "study_proposition_status", "study_prop_link_mk", "study_prop_link_div") { draft = it }
-            Spacer(Modifier.height(18.dp))
-            StoneButton(tr("study_proposition_add"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("study_proposition_add")) {
+            WritingPlace(tr("study_proposition_add"), "study_proposition_add", propositions.isEmpty(), onAdd = {
                 viewModel.addProposition(session.id, draft.sentence, draft.supportingRefs, draft.reviewStatus, draft.linkedMarkupIds, draft.linkedDivisionIds)
                 // 문장이 비면 저장되지 않으니 고른 근거를 지우지 않는다.
                 if (draft.sentence.isNotBlank()) draft = StudyProposition(sessionId = session.id)
-            }
+            }) { PropositionFields(draft, markups, divisions, true, "study_proposition_status", "study_prop_link_mk", "study_prop_link_div") { draft = it } }
         }
         if (propositions.isEmpty()) part("none", top = 18.dp) { Quiet(tr("study_proposition_empty")) }
         parts(propositions, { it.id }, top = 28.dp) { p -> PropositionNote(p, markups, divisions, { viewModel.updateProposition(it) }) { deleting = p } }
