@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -31,7 +32,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,8 +48,11 @@ import com.veritasbible.app.study.data.StudyStage
 import com.veritasbible.app.study.data.StudyThemeCheck
 import com.veritasbible.app.ui.chapel.BookWindow
 import com.veritasbible.app.ui.chapel.ChapelWindow
+import com.veritasbible.app.ui.chapel.GlassPicture
+import com.veritasbible.app.ui.chapel.LancetShape
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.chapel.Ui
+import com.veritasbible.app.ui.chapel.WholeWords
 import com.veritasbible.app.ui.chapel.lancetPath
 import com.veritasbible.app.ui.chapel.rememberGlass
 import com.veritasbible.app.ui.isEnglishUi
@@ -144,6 +147,7 @@ internal fun StudyArcade(window: BookWindow?, chapter: Int, current: StudyStep, 
                 Column(
                     (if (even) Modifier.weight(1f) else Modifier.widthIn(min = 66.dp))
                         .onPlaced { spots[step] = it.positionInParent().x.toInt() to it.size.width }
+                        .clip(LancetShape(.74f))
                         .selectable(on, role = Role.Tab) { onSelect(step) }
                         .semantics { stateDescription = state }
                         .testTag(step.tag)
@@ -158,25 +162,24 @@ internal fun StudyArcade(window: BookWindow?, chapter: Int, current: StudyStep, 
                         .padding(start = 8.dp, end = 8.dp, top = 13.dp, bottom = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(Modifier.size(34.dp, 48.dp)) {
-                        if (window != null) {
-                            val pane = window.panes.getOrNull(chapter - 1)
-                            val y = pane?.center?.y ?: .5f
-                            ChapelWindow(
-                                glass, window, null, { aspect -> slice(i, y, aspect) }, Modifier.fillMaxSize(), k = .86f, inset = 2f,
-                                reveal = { lit }, origin = Offset((i + .5f) / 9f, y)
-                            )
-                        }
-                    }
+                    if (window == null) Spacer(Modifier.size(34.dp, 48.dp))
+                    else StepWindow(window, glass, chapter, i, Modifier.size(34.dp, 48.dp)) { lit }
                     Spacer(Modifier.height(6.dp))
                     Text(
                         tr(step.label), maxLines = 1, softWrap = false,
-                        style = TextStyle(fontFamily = Ui, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, color = if (on) chapel.ink else chapel.soft)
+                        style = WholeWords.copy(fontFamily = Ui, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, color = if (on) chapel.ink else chapel.soft)
                     )
                 }
             }
         }
     }
+}
+
+/** 창 하나를 아홉 폭으로 나눈 것 가운데 [i] 번째 폭. [lit] 만큼 유리에 불이 든다. */
+@Composable
+internal fun StepWindow(window: BookWindow, glass: GlassPicture?, chapter: Int, i: Int, modifier: Modifier, lit: () -> Float) {
+    val y = window.panes.getOrNull(chapter - 1)?.center?.y ?: .5f
+    ChapelWindow(glass, window, null, { aspect -> slice(i, y, aspect) }, modifier, k = .86f, inset = 2f, reveal = lit, origin = Offset((i + .5f) / 9f, y))
 }
 
 /** 창 그림을 세로로 아홉 폭 나눴을 때 [i] 번째 폭. [y] 높이를 가운데 둔다. */

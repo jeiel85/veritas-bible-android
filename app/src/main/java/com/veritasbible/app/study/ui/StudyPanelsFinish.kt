@@ -5,11 +5,14 @@ import android.content.Intent
 import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -17,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +50,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.flow.first
 
 private const val TAG = "StudyPanels"
 
@@ -235,8 +240,16 @@ internal fun ReportPanel(session: StudySession, viewModel: StudyViewModel) {
     val shareTitle = tr("study_report_share_title")
     val pdfFailed = tr("study_report_pdf_failed")
     val printFailed = tr("study_report_print_failed")
+    val list = rememberLazyListState()
+    val top = with(LocalDensity.current) { PanelTop.roundToPx() }
+    LaunchedEffect(report) {
+        if (report == null) return@LaunchedEffect
+        // 자리가 좁으면 엮은 글이 접힌 아래에 놓이므로, 내보내기 단추부터 보이게 올려 준다.
+        val seen = snapshotFlow { list.layoutInfo }.first { it.totalItemsCount > 1 }
+        if (seen.visibleItemsInfo.none { it.key == "preview" && it.offset < seen.viewportEndOffset / 2 }) list.animateScrollToItem(1, top)
+    }
 
-    StudyPanel {
+    StudyPanel(list) {
         part("head") {
             PanelTitle(tr("study_report_title"), tr("study_report_desc"))
             Spacer(Modifier.height(18.dp))

@@ -68,7 +68,12 @@ fun StudyListScreen(
                     RoomTitle(tr("study_title"), Modifier.weight(1f))
                     if (sessions.isNotEmpty()) StoneButton(tr("study_create_from_reader"), accent, true, Modifier.testTag("study_create_fab"), onClick = onStartNewFromReader)
                 }
-                if (sessions.isEmpty()) NoStudies(onStartNewFromReader)
+                if (sessions.isEmpty()) {
+                    val book by bibleViewModel.currentBook.collectAsState()
+                    val chapter by bibleViewModel.currentChapter.collectAsState()
+                    val catalog by bibleViewModel.bookCatalog.collectAsState()
+                    NoStudies(windows[catalog.firstOrNull { it.ko == book }?.bookId], chapter, onStartNewFromReader)
+                }
                 else LazyVerticalGrid(
                     GridCells.Fixed(if (two) 2 else 1), Modifier.fillMaxSize().testTag("study_list"),
                     contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)
@@ -96,7 +101,7 @@ private fun Latest(session: StudySession, window: BookWindow?, written: Set<Stud
     val chapel = LocalChapel.current
     val glass by rememberGlass(session.bookId, thumb = true)
     val pane = window?.panes?.getOrNull(session.startChapter - 1)
-    val light = remember(glass, pane) { glass?.let { g -> pane?.let { blurredLight(g, cameraFor(it.bounds.center, .5f, 1.6f)) } } }
+    val light = remember(glass, pane, chapel.dark) { glass?.let { g -> pane?.let { blurredLight(g, cameraFor(it.bounds.center, .5f, 1.6f), chapel.dark) } } }
     val slant = rememberSunSlant()
     Column {
         Row(
@@ -151,13 +156,18 @@ private fun Whereabouts(session: StudySession, modifier: Modifier) {
     }
 }
 
-/** 연구가 없을 때: 불 꺼진 아홉 창을 등불 하나가 천천히 지나간다. */
+/** 연구가 없을 때: 읽던 책의 창을 아홉 폭으로 나눠 세우고, 등불 하나가 그 뒤를 천천히 지나간다. */
 @Composable
-private fun NoStudies(onStart: () -> Unit) {
+private fun NoStudies(window: BookWindow?, chapter: Int, onStart: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val lamp by rememberInfiniteTransition(label = "lamp").animateFloat(-1.5f, 9.5f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "walk")
     Column(Modifier.padding(horizontal = 24.dp)) {
-        NineLights(accent, Modifier.padding(top = 26.dp, bottom = 12.dp).widthIn(max = 460.dp).fillMaxWidth().height(86.dp)) { step -> (1f - abs(step.ordinal - lamp) / 1.6f).coerceIn(0f, 1f) * .75f }
+        if (window != null) {
+            val glass by rememberGlass(window.bookId)
+            Row(Modifier.padding(top = 26.dp, bottom = 16.dp).widthIn(max = 520.dp).fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                for (i in StudyStep.entries.indices) StepWindow(window, glass, chapter, i, Modifier.weight(1f).fillMaxHeight()) { (1f - abs(i - lamp) / 2.4f).coerceIn(0f, 1f) }
+            }
+        }
         Said(tr("study_empty_title"), tr("study_empty_desc"), Modifier.fillMaxWidth())
         Spacer(Modifier.height(24.dp))
         StoneButton(tr("study_create_from_reader"), accent, true, Modifier.testTag("study_create_fab"), onClick = onStart)

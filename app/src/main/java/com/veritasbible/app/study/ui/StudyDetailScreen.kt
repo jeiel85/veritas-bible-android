@@ -150,7 +150,7 @@ private fun StudyRoom(session: StudySession, window: BookWindow?, fontSize: Int,
                 panel(Modifier.weight(1f).fillMaxWidth())
             }
         } else Column(Modifier.fillMaxSize()) {
-            var share by rememberSaveable { mutableFloatStateOf(.46f) }
+            var share by rememberSaveable { mutableFloatStateOf(.5f) }
             var folded by rememberSaveable { mutableStateOf(false) }
             var dragging by remember { mutableStateOf(false) }
             val pixels = with(LocalDensity.current) { full.toPx() }
@@ -172,7 +172,7 @@ private fun StudyRoom(session: StudySession, window: BookWindow?, fontSize: Int,
                     },
                     onDragEnd = {
                         dragging = false
-                        if (share < .24f) { folded = true; share = .46f }
+                        if (share < .24f) { folded = true; share = .5f }
                     }
                 )
             )
@@ -219,7 +219,7 @@ private fun ColumnScope.HungWindow(session: StudySession, range: String, window:
     val aspect = height / width
     val camera = { a: Float -> if (pane == null) wholeCamera(a) else paneCamera(pane, a) }
     val mask = remember(glass) { glass?.mask { if (it == session.startChapter) 1f else .66f } }
-    val light = remember(glass) { glass?.let { blurredLight(it, camera(aspect)) } }
+    val light = remember(glass, chapel.dark) { glass?.let { blurredLight(it, camera(aspect), chapel.dark) } }
     val dawn = remember { Animatable(0f) }
     LaunchedEffect(glass != null) { if (glass != null) dawn.animateTo(1f, tween(1300)) }
     val slant = rememberSunSlant()

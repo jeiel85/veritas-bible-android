@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,8 +57,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +70,7 @@ import com.veritasbible.app.ui.chapel.Chapel
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.chapel.Scripture
 import com.veritasbible.app.ui.chapel.Ui
+import com.veritasbible.app.ui.chapel.WholeWords
 import com.veritasbible.app.ui.chapel.drawShard
 import com.veritasbible.app.ui.chapel.lancetPath
 import com.veritasbible.app.ui.chapel.legible
@@ -81,15 +82,17 @@ import kotlinx.coroutines.delay
 /** 연구 화면 글의 가장 넓은 폭. */
 internal val PanelWidth = 680.dp
 
-internal fun serif(size: Int, color: Color, bold: Boolean = false, line: Float = 1.6f) = TextStyle(
+internal fun serif(size: Int, color: Color, bold: Boolean = false, line: Float = 1.6f) = WholeWords.copy(
     fontFamily = Scripture, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, fontSize = size.sp, lineHeight = (size * line).sp, color = color
 )
 
-/** 제목은 낱말 가운데서 끊지 않는다. */
-internal fun headline(size: Int, color: Color, line: Float = 1.42f) =
-    serif(size, color, bold = true, line = line).copy(lineBreak = LineBreak.Heading, localeList = LocaleList(Locale("ko")))
+/** 제목은 줄 길이도 고르게 맞춘다. */
+internal fun headline(size: Int, color: Color, line: Float = 1.42f) = serif(size, color, bold = true, line = line).copy(lineBreak = LineBreak.Heading)
 
-internal fun plain(size: Int, color: Color, bold: Boolean = false) = TextStyle(
+/** 쓰는 칸의 글. 치는 동안 줄이 앞뒤로 옮겨 다니지 않게 글자 단위로 끊는다. */
+private fun typing(size: Int, color: Color, line: Float = 1.6f) = TextStyle(fontFamily = Scripture, fontSize = size.sp, lineHeight = (size * line).sp, color = color)
+
+internal fun plain(size: Int, color: Color, bold: Boolean = false) = WholeWords.copy(
     fontFamily = Ui, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, fontSize = size.sp, lineHeight = (size * 1.5f).sp, color = color
 )
 
@@ -205,7 +208,7 @@ internal fun CarvedArea(
     val light = MaterialTheme.colorScheme.primary
     var focused by remember { mutableStateOf(false) }
     val lit by animateFloatAsState(if (focused) 1f else 0f, tween(260), label = "field")
-    val style = serif(size, chapel.ink)
+    val style = typing(size, chapel.ink)
     BasicTextField(
         value, onValueChange,
         modifier.fillMaxWidth().then(if (tag != null) Modifier.testTag(tag) else Modifier).onFocusChanged { focused = it.isFocused },
@@ -256,7 +259,7 @@ internal fun NumberCell(label: String, value: String, onValueChange: (String) ->
     BasicTextField(
         value, { input -> onValueChange(input.filter(Char::isDigit).take(3)) },
         modifier.onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label },
-        textStyle = serif(19, chapel.ink, line = 1.3f).copy(textAlign = TextAlign.Center), singleLine = true, cursorBrush = SolidColor(light),
+        textStyle = typing(19, chapel.ink, 1.3f).copy(textAlign = TextAlign.Center), singleLine = true, cursorBrush = SolidColor(light),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
         decorationBox = { field -> Box(Modifier.recess(chapel, light) { lit }.height(48.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) { field() } }
     )
@@ -359,16 +362,12 @@ internal fun DrawScope.drawLancet(chapel: Chapel, light: Color, lit: Float, area
 @Composable
 internal fun NineLights(written: Set<StudyStep>, window: BookWindow?, modifier: Modifier = Modifier) {
     val label = trf("study_lights_a11y", written.size)
-    NineLights(window?.accent ?: LocalChapel.current.soft, modifier.size(152.dp, 24.dp).semantics { contentDescription = label }) { if (it in written) 1f else 0f }
-}
-
-@Composable
-internal fun NineLights(light: Color, modifier: Modifier, level: (StudyStep) -> Float) {
     val chapel = LocalChapel.current
-    Canvas(modifier) {
+    val light = window?.let { chapel.legible(it.accent) } ?: chapel.soft
+    Canvas(modifier.size(152.dp, 24.dp).semantics { contentDescription = label }) {
         val gap = size.width * .033f
         val w = (size.width - gap * 8) / 9
-        StudyStep.entries.forEachIndexed { i, step -> translate((w + gap) * i, 0f) { drawLancet(chapel, light, level(step), Size(w, size.height)) } }
+        StudyStep.entries.forEachIndexed { i, step -> translate((w + gap) * i, 0f) { drawLancet(chapel, light, if (step in written) 1f else 0f, Size(w, size.height)) } }
     }
 }
 
@@ -425,11 +424,14 @@ internal fun StudyNotice(viewModel: StudyViewModel, modifier: Modifier = Modifie
 
 // ---- 단계 화면의 틀 ---------------------------------------------------------
 
+/** 패널 맨 위의 여백. */
+internal val PanelTop = 22.dp
+
 /** 단계 하나의 글이 놓이는 벽. 넓은 화면에서도 글줄이 너무 길어지지 않는다. */
 @Composable
-internal fun StudyPanel(content: LazyListScope.() -> Unit) = LazyColumn(
-    Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-    contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 56.dp), content = content
+internal fun StudyPanel(state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) = LazyColumn(
+    Modifier.fillMaxSize(), state, horizontalAlignment = Alignment.CenterHorizontally,
+    contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = PanelTop, bottom = 56.dp), content = content
 )
 
 internal fun LazyListScope.part(key: String, top: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) =

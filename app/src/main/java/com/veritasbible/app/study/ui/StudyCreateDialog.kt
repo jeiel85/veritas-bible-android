@@ -80,7 +80,8 @@ fun StudyCreateDialog(
     var editing by remember { mutableStateOf<Anchor?>(null) }
 
     ChapelTheme(chapel, rememberWindows()[start.bookId]?.accent ?: chapel.soft) {
-        StudyDialog(
+        // 자리를 고르는 동안에는 이 물음을 걷어 두고, 고르고 나면 다시 보인다.
+        if (editing == null) StudyDialog(
             tr("study_create_dialog_title"), onDismiss,
             confirm = {
                 StoneButton(tr("study_create_confirm"), MaterialTheme.colorScheme.primary, true, Modifier.testTag("study_create_confirm")) {
@@ -198,11 +199,11 @@ private fun Books(catalog: List<BookCatalogEntry>, picked: Int, onPick: (BookCat
             Row(
                 Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).selectable(on, role = Role.RadioButton) { onPick(entry) }.testTag("study_create_book_${entry.bookId}")
                     .drawBehind { if (on) drawLight(chapel, light, Rect(2.dp.toPx(), 5.dp.toPx(), size.width - 2.dp.toPx(), size.height - 5.dp.toPx())) }
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Canvas(Modifier.size(15.dp, 25.dp)) { drawLancet(chapel, light, 1f) }
-                Text(if (english) entry.en else entry.ko, Modifier.padding(start = 11.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = serif(16, chapel.ink, bold = on, line = 1.3f))
+                Text(if (english) entry.en else entry.ko, Modifier.padding(start = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = serif(15, chapel.ink, bold = on, line = 1.3f))
             }
         }
     }
