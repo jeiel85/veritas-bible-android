@@ -21,6 +21,9 @@ class ReaderPreferences(private val prefs: SharedPreferences) {
             prefs.edit().putString(KEY_READER_THEME, value).apply()
         }
 
+    /** 번역 보기를 고른 적이 있는지. */
+    val hasTranslationMode: Boolean get() = prefs.contains(KEY_TRANSLATION_MODE)
+
     /** `TranslationMode` enum 이름. */
     var translationMode: String
         get() = prefs.getString(KEY_TRANSLATION_MODE, null) ?: DEFAULT_TRANSLATION_MODE

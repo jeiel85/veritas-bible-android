@@ -1,0 +1,26 @@
+<ko-KR>
+v2.0.0 예순여섯 개의 창
+
+성경 66권을 스테인드글라스 창으로 다시 만들었습니다.
+• 장을 열면 그 장의 유리로 다가가고 빛이 본문 위로 떨어집니다
+• 한 장을 다 읽으면 유리 한 조각에 불이 켜집니다
+• 창이 늘어선 회랑에서 책과 장을 고릅니다
+• 본문을 단락으로 이어 읽고 절을 눌러 메모와 하이라이트를 남깁니다
+• 하이라이트한 절을 노트에서 모아 봅니다
+• 백업을 파일로 저장하고 되살립니다
+
+메모, 하이라이트, 연구 자료는 그대로 이어집니다.
+</ko-KR>
+<en-US>
+v2.0.0 Sixty-six windows
+
+Every book of the Bible is now a stained-glass window.
+• Open a chapter and its glass lights the page
+• Finish a chapter and its pane stays lit
+• Choose books and chapters from a corridor of windows
+• Read in paragraphs; tap verses to highlight or write notes
+• See all your highlights in Notes
+• Save and restore backups as files
+
+Your notes, highlights and studies carry over.
+</en-US>

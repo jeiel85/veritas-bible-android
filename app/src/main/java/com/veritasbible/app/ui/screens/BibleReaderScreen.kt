@@ -286,7 +286,7 @@ private fun ReaderRoom(
                 if (light == null) return@Canvas
                 val y = (winTop + winHeight).toPx() - scroll.value
                 val length = 620.dp.toPx()
-                if (y + length > 0f) drawSpill(chapel, light, Offset((left + 14.dp).toPx(), y), (winWidth - 28.dp).toPx(), length, slant * .8f, (if (chapel.dark) .78f else .85f) * dawn.value)
+                if (y + length > 0f) drawSpill(chapel, light, Offset((left + 14.dp).toPx(), y), (winWidth - 28.dp).toPx(), length, slant * .8f, (if (chapel.dark) .80f else .74f) * dawn.value)
             }
             Scripture(
                 passages, list, layouts, mode, fontSize, accent, pickedIds, ::tap, diglot = false,

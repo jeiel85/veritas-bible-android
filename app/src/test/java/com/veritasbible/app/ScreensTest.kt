@@ -1,0 +1,183 @@
+package com.veritasbible.app
+
+import android.content.Context
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.veritasbible.app.data.AppDatabase
+import com.veritasbible.app.data.ReadChapters
+import java.lang.reflect.Modifier
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** 앱을 통째로 띄워 처음 켜기부터 읽기·찾기·노트·통독까지 걸어 본다. `-Proborazzi.test.record=true` 면 화면을 build/shots 에 남긴다. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "ko-w360dp-h720dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ScreensTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val prefs = context.getSharedPreferences("veritas_bible_prefs", Context.MODE_PRIVATE)
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        // 창 그림은 뒤에서 풀리므로 남길 때만 잠깐 기다린다.
+        if (System.getProperty("roborazzi.test.record") == "true") repeat(12) { Thread.sleep(150); compose.waitForIdle() }
+        compose.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+
+    private fun wait(tag: String) = compose.waitUntil(60_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitText(text: String) = compose.waitUntil(20_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    /**
+     * 앞 시험이 남긴 것을 잊는다. DB 는 프로세스에 하나이고, ViewModel 공장도 처음 만난 Application 을 붙들고 있어
+     * 비우지 않으면 뒤 시험이 앞 시험의 설정과 닫힌 DB 를 본다.
+     */
+    private fun forgetProcess() {
+        val database = AppDatabase::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }
+        (database.get(null) as AppDatabase?)?.close()
+        database.set(null, null)
+        val factory = ViewModelProvider.AndroidViewModelFactory::class.java
+        factory.declaredFields.filter { Modifier.isStatic(it.modifiers) && it.type == factory }.forEach { it.isAccessible = true; it.set(null, null) }
+    }
+
+    @Before
+    fun setUp() {
+        forgetProcess()
+        prefs.edit().clear().putString("app_language", "KO").commit()
+    }
+
+    @After
+    fun tearDown() = forgetProcess()
+
+    private fun tap(tag: String) {
+        wait(tag)
+        compose.onNodeWithTag(tag).performClick()
+        compose.waitForIdle()
+    }
+
+    /** 이미 쓰던 사람: 안내를 마쳤고 [book] [chapter] 장을 읽던 상태. */
+    private fun returning(book: String, chapter: Int, wall: String = "COSMIC_NIGHT", theme: String = "DARK", mode: String = "KOREAN") {
+        prefs.edit().putBoolean("onboarding_completed", true).putString("reader_last_book", book).putInt("reader_last_chapter", chapter)
+            .putString("reader_theme", wall).putString("theme_mode", theme).putString("reader_translation_mode", mode).commit()
+    }
+
+    /** 앞에서부터 읽어 온 사람. */
+    private fun readSoFar(vararg books: Pair<Int, Int>) {
+        val read = ReadChapters(prefs)
+        for ((book, last) in books) for (chapter in 1..last) read.set(book, chapter, true)
+    }
+
+    @Test
+    fun firstRun_reachesTheTextAndRemembersAHighlight() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("onboarding_next_button")
+            shot("01_first")
+            tap("onboarding_next_button")
+            tap("onboarding_complete_button")
+            wait("passage_1")
+            shot("02_reader")
+
+            // 본문을 눌러 절을 고르고 빛을 칠하면 노트에 모인다.
+            compose.onNodeWithTag("passage_1").performScrollTo().performTouchInput { click(topLeft + Offset(60f, 40f)) }
+            wait("action_palette_card")
+            tap("highlight_1")
+            shot("03_palette")
+            if (compose.onAllNodesWithTag("action_palette_card").fetchSemanticsNodes().isNotEmpty()) {
+                it.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }
+            }
+            tap("tab_notes")
+            tap("notes_side_light")
+            waitText("요한복음 1:1")
+            shot("04_notes")
+        }
+    }
+
+    @Test
+    fun search_lightsTheBooksAndOpensTheVerse() {
+        returning("요한복음", 1)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            tap("tab_search")
+            compose.onNodeWithTag("search_text_input").performTextInput("태초에")
+            waitText("창세기 1장")
+            shot("05_search")
+        }
+    }
+
+    @Test
+    fun corridorAndWindow_openAnotherChapterAndMarkItRead() {
+        returning("시편", 23)
+        readSoFar(1 to 50, 2 to 40, 3 to 9, 18 to 42, 19 to 22, 20 to 31, 40 to 28, 41 to 16, 43 to 21)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("passage_1")
+            shot("08_psalm")
+            tap("reader_open_gallery")
+            wait("window_gallery")
+            shot("06_corridor")
+            tap("window_19")
+            wait("chapter_window")
+            shot("07_window")
+            tap("pane_24")
+            compose.waitUntil(20_000) { prefs.getInt("reader_last_chapter", 0) == 24 }
+            assertEquals("시편", prefs.getString("reader_last_book", null))
+            wait("passage_1")
+            compose.waitUntil(20_000) { compose.onAllNodesWithTag("chapter_window").fetchSemanticsNodes().isEmpty() }
+            tap("tab_dashboard")
+            compose.onNodeWithTag("rose_done").assertIsDisplayed()
+            shot("10_progress")
+        }
+        assertTrue(ReadChapters(prefs).all().getValue(1).size == 50)
+    }
+
+    @Test
+    fun daylight_readerProgressAndSettingsWithoutRecords() {
+        returning("요한복음", 3, theme = "LIGHT", wall = "LIGHT", mode = "COMBINED")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("passage_1")
+            shot("09_reader_day")
+            tap("tab_dashboard")
+            compose.onNodeWithTag("rose_done").assertIsDisplayed()
+            shot("12_progress_day")
+            tap("tab_settings")
+            shot("11_settings")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-land-xhdpi")
+    fun wideScreen_showsWindowAndTextSideBySideInEnglish() {
+        prefs.edit().putString("app_language", "EN").commit()
+        returning("출애굽기", 14, mode = "ENGLISH")
+        readSoFar(1 to 50, 2 to 13)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("passage_1")
+            shot("20_wide_reader")
+            tap("reader_open_gallery")
+            wait("window_gallery")
+            shot("21_wide_corridor")
+        }
+    }
+}

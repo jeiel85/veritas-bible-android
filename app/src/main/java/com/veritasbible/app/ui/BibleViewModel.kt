@@ -207,6 +207,8 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
 
     // Onboarding & Theme Methods
     fun completeOnboarding() {
+        // 처음 쓰는 사람은 앱 언어의 본문 하나로 시작한다. 쓰던 사람은 여기를 지나지 않아 보던 대로 남는다.
+        if (!readerPrefs.hasTranslationMode) setTranslationMode(if (LanguageManager.isEnglish(_appLanguage.value)) "ENGLISH" else "KOREAN")
         prefs.edit().putBoolean("onboarding_completed", true).apply()
         _isOnboardingCompleted.value = true
     }

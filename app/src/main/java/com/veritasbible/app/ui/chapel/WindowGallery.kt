@@ -11,11 +11,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
@@ -72,7 +71,7 @@ fun WindowGallery(
     var standing by remember { mutableIntStateOf(if (startAtBook) currentBook else 0) }
     BackHandler { if (standing != 0 && !startAtBook) standing = 0 else onClose() }
     val windows = rememberWindows()
-    val grid = rememberLazyGridState(initialFirstVisibleItemIndex = 0)
+    val list = rememberLazyListState()
     StoneRoom(Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = standing,
@@ -83,7 +82,7 @@ fun WindowGallery(
             },
             label = "gallery"
         ) { book ->
-            if (book == 0) Corridor(catalog, windows, readChapters, currentBook, grid, onPick = { standing = it }, onClose = onClose)
+            if (book == 0) Corridor(catalog, windows, readChapters, currentBook, list, onPick = { standing = it }, onClose = onClose)
             else {
                 val entry = catalog.firstOrNull { it.bookId == book }
                 val window = windows[book]
@@ -102,45 +101,41 @@ private fun Corridor(
     windows: Map<Int, BookWindow>,
     readChapters: Map<Int, Set<Int>>,
     currentBook: Int,
-    grid: androidx.compose.foundation.lazy.grid.LazyGridState,
+    list: LazyListState,
     onPick: (Int) -> Unit,
     onClose: () -> Unit
 ) {
     val chapel = LocalChapel.current
     val english = isEnglishUi()
     val byId = remember(catalog) { catalog.associateBy { it.bookId } }
-    // 처음 들어오면 지금 읽는 책이 보이게 한다.
-    LaunchedEffect(Unit) {
-        if (grid.firstVisibleItemIndex == 0 && currentBook > 0) {
-            var index = 0
-            for (group in BookGroup.entries) {
-                if (group == BookGroup.LAW || group == BookGroup.GOSPEL) index++
-                index++
-                if (currentBook in group.books) { index += currentBook - group.books.first; break }
-                index += group.books.count()
-            }
-            if (index > 6) grid.scrollToItem(index, -420)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val side = 22.dp
+        val gap = 16.dp
+        val room = maxWidth - side * 2
+        val columns = ((room + gap) / ((if (maxWidth >= 700.dp) 128.dp else 98.dp) + gap)).toInt().coerceIn(2, 8)
+        val cell = (room - gap * (columns - 1)) / columns
+        val stretches = remember(columns) { corridor(columns) }
+        // 처음 들어오면 지금 읽는 책의 창 앞에 선다.
+        LaunchedEffect(Unit) {
+            val at = stretches.indexOfFirst { it is Stretch.Windows && currentBook in it.books }
+            if (list.firstVisibleItemIndex == 0 && at > 3) list.scrollToItem(at, -360)
         }
-    }
-    Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(98.dp), state = grid,
+        LazyColumn(
+            state = list,
             contentPadding = WindowInsets.safeDrawing.asPaddingValues().let {
-                PaddingValues(start = 22.dp, end = 22.dp, top = it.calculateTopPadding() + 8.dp, bottom = it.calculateBottomPadding() + 40.dp)
+                PaddingValues(start = side, end = side, top = it.calculateTopPadding() + 8.dp, bottom = it.calculateBottomPadding() + 40.dp)
             },
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier.fillMaxSize().testTag("window_gallery")
         ) {
-            for (group in BookGroup.entries) {
-                if (group == BookGroup.LAW || group == BookGroup.GOSPEL) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "t_${group.old}") {
-                        val range = if (group.old) 1..39 else 40..66
+            items(stretches, contentType = { it::class }) { stretch ->
+                when (stretch) {
+                    is Stretch.Hall -> {
+                        val range = if (stretch.old) 1..39 else 40..66
                         val total = range.sumOf { windows[it]?.chapters ?: 0 }
                         val done = range.sumOf { readChapters[it]?.size ?: 0 }
-                        Row(Modifier.padding(top = if (group.old) 4.dp else 44.dp, end = 52.dp), verticalAlignment = Alignment.Bottom) {
+                        Row(Modifier.padding(top = if (stretch.old) 4.dp else 56.dp, end = 52.dp), verticalAlignment = Alignment.Bottom) {
                             Text(
-                                tr(if (group.old) "old_testament" else "new_testament"),
+                                tr(if (stretch.old) "old_testament" else "new_testament"),
                                 style = TextStyle(fontFamily = if (english) Scripture else TitleLight, fontSize = if (english) 30.sp else 46.sp, lineHeight = 54.sp, color = chapel.ink),
                                 modifier = Modifier.semantics { heading() }
                             )
@@ -151,24 +146,32 @@ private fun Corridor(
                             )
                         }
                     }
-                }
-                item(span = { GridItemSpan(maxLineSpan) }, key = group.key) {
-                    Text(
-                        tr(group.key), style = TextStyle(fontFamily = Ui, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = chapel.soft),
-                        modifier = Modifier.padding(top = 10.dp).semantics { heading() }
+                    is Stretch.Sign -> Text(
+                        tr(stretch.label), textAlign = TextAlign.Center,
+                        style = TextStyle(fontFamily = Ui, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = chapel.soft),
+                        modifier = Modifier.fillMaxWidth().padding(top = 30.dp, bottom = 18.dp).semantics { heading() }
                     )
-                }
-                items(group.books.toList(), key = { it }) { id ->
-                    val window = windows[id]
-                    val entry = byId[id]
-                    if (window != null && entry != null) CorridorWindow(entry, window, readChapters[id].orEmpty(), id == currentBook, english) { onPick(id) }
+                    is Stretch.Windows -> Row(
+                        Modifier.fillMaxWidth().padding(bottom = 22.dp), Arrangement.spacedBy(gap, Alignment.CenterHorizontally)
+                    ) {
+                        for (id in stretch.books) {
+                            val window = windows[id]
+                            val entry = byId[id]
+                            if (window != null && entry != null) Box(Modifier.width(cell)) {
+                                CorridorWindow(entry, window, readChapters[id].orEmpty(), id == currentBook, english) { onPick(id) }
+                            }
+                        }
+                    }
                 }
             }
         }
+        // 상태 막대 밑으로 지나가는 창은 어둠 속으로 물러난다.
+        val veil = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 20.dp
+        Spacer(Modifier.fillMaxWidth().height(veil).drawBehind { drawRect(Brush.verticalGradient(0f to chapel.stone.copy(alpha = .94f), .6f to chapel.stone.copy(alpha = .7f), 1f to chapel.stone.copy(alpha = 0f))) })
         IconButton(
             onClick = onClose,
             modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(8.dp)
-                .drawBehind { drawCircle(chapel.stone.copy(alpha = .8f)) }
+                .drawBehind { drawCircle(chapel.stone.copy(alpha = .86f)) }
         ) { Icon(Icons.Rounded.Close, tr("common_close"), tint = chapel.ink) }
     }
 }

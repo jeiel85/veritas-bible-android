@@ -2,7 +2,7 @@
 
 ![Veritas Bible feature graphic](docs/assets/feature-graphic.png)
 
-Veritas Bible은 오프라인 한·영 성경 읽기와 귀납적 성경연구를 위한 Android 네이티브 앱입니다. `Veritas`는 라틴어로 “진리”를 뜻하며, 성경 본문과 개인 연구 기록을 조용하고 신뢰할 수 있는 방식으로 다루는 것을 목표로 합니다.
+Veritas Bible은 오프라인 한·영 성경 읽기와 귀납적 성경연구를 위한 Android 네이티브 앱입니다. 성경 66권이 저마다 하나의 스테인드글라스 창이고, 창의 유리 한 묶음이 한 장입니다. 장을 열면 그 유리로 다가가고, 다 읽은 장은 유리에 불이 켜집니다.
 
 - 랜딩 페이지: <https://jeiel85.github.io/veritas-bible-android/>
 - 개인정보 처리 방침: <https://jeiel85.github.io/veritas-bible-android/privacy.html>
@@ -11,9 +11,12 @@ Veritas Bible은 오프라인 한·영 성경 읽기와 귀납적 성경연구�
 ## 핵심 기능
 
 - 오프라인 성경 본문: 한국어 1910 개역과 영어 WEB 31,105절을 앱 패키지에 번들.
-- 한·영 병행 읽기: 인터넷 연결 없이 성경 리더와 검색 사용.
-- 개인 노트: 구절 하이라이트와 묵상 노트를 로컬 DB에 저장.
-- 암호화 백업/복원: 사용자가 만든 백업 페이로드를 비밀번호 기반으로 암호화.
+- 읽기: 단락으로 이어 짠 본문, 절마다 줄바꿈, 한·영 나란히. 벽은 밤·해질녘·낮 세 가지.
+- 책·장 고르기: 창이 늘어선 회랑에서 책을, 유리 조각에서 장을 고름.
+- 찾기: 한국어와 영어를 함께 찾고, 낱말이 나온 책의 창을 켬.
+- 노트: 구절 하이라이트와 메모를 로컬 DB에 저장하고 한곳에서 봄.
+- 통독 기록: 1,189장이 든 장미창에 읽은 장이 켜짐.
+- 백업/복원: 비밀번호로 잠근 파일(AES-256-GCM, PBKDF2-HMAC-SHA256 21만 회). 1.8.5까지의 옛 백업도 열림.
 - 귀납적 성경연구 워크벤치: 관찰, 본문 마킹, 구조 연결, 단락, 해석, 핵심주제 검증, 명제, 개요, 적용.
 - 연구 리포트: Markdown 복사/공유, Android PDF 공유, 시스템 인쇄 지원.
 
@@ -22,7 +25,7 @@ Veritas Bible은 오프라인 한·영 성경 읽기와 귀납적 성경연구�
 - Android Native
 - Kotlin
 - Jetpack Compose
-- Material 3
+- Material 3(색·글꼴·모양은 `ui/chapel`의 테마로 바꿔 입힘)
 - Room / SQLite
 - 브랜드 컬러: Deep Navy `#1A237E`
 
@@ -33,7 +36,16 @@ app/src/main/java/com/veritasbible/app/
   data/          Room DB, DAO, 성경 본문 prepopulate, 암호화 유틸
   repository/    성경 읽기/노트/백업 Repository
   study/         귀납적 성경연구 데이터, UI, 리포트, 백업 통합
-  ui/            Compose 화면, 테마, ViewModel
+  ui/            Compose 화면, ViewModel
+  ui/chapel/     창·돌벽·빛·글꼴 등 화면 세계를 이루는 부품
+
+app/src/main/assets/windows/
+  NN.webp        책마다의 창 그림
+  NN.png         유리 조각마다의 장 번호(픽셀 값 = 장)
+  windows.json   창의 빛 색과 유리 조각의 자리
+
+tools/windows/   창 그림을 장 수만큼의 유리로 나누고 돌벽 질감을 만드는 스크립트
+tools/store/     피처 그래픽을 짜는 스크립트
 
 docs/
   index.html     GitHub Pages 랜딩 페이지

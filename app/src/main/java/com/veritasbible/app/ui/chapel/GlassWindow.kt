@@ -189,14 +189,20 @@ fun ChapelWindow(
     }
 }
 
-/** 창을 지나 벽과 바닥에 떨어지는 빛을 만들려고, 카메라에 담긴 유리를 작게 줄여 흐린다. */
-fun blurredLight(glass: GlassPicture, camera: Rect, width: Int = 36): ImageBitmap {
+/** 빛이 번질 자리로 [blurredLight] 가 그림 양옆에 비워 두는 폭(창 너비의 비율). */
+private const val SPILL_PAD = 0.18f
+
+/**
+ * 창을 지나 벽과 바닥에 떨어지는 빛. 카메라에 담긴 유리를 작게 줄여 흐린다.
+ * 창턱 가까이는 또렷하고 멀어질수록 가장자리까지 풀어진다.
+ */
+fun blurredLight(glass: GlassPicture, camera: Rect, width: Int = 48): ImageBitmap {
     val src = glass.image.asAndroidBitmap()
     val left = (camera.left * src.width).roundToInt().coerceIn(0, src.width - 2)
     val top = (camera.top * src.height).roundToInt().coerceIn(0, src.height - 2)
     val w = (camera.width * src.width).roundToInt().coerceIn(1, src.width - left)
     val h = (camera.height * src.height).roundToInt().coerceIn(1, src.height - top)
-    val height = (width * h / w).coerceIn(8, width * 3)
+    val height = (width * h / w).coerceIn(8, width * 2)
     val part = Bitmap.createBitmap(src, left, top, w, h)
     // 한 번에 줄이면 점이 튀므로 절반씩 줄인다.
     var small = part
@@ -204,27 +210,34 @@ fun blurredLight(glass: GlassPicture, camera: Rect, width: Int = 36): ImageBitma
         small = Bitmap.createScaledBitmap(small, small.width / 2, (small.height / 2).coerceAtLeast(1), true)
     }
     small = Bitmap.createScaledBitmap(small, width, height, true)
-    var px = IntArray(width * height)
-    small.getPixels(px, 0, width, 0, 0, width, height)
-    repeat(3) { px = boxBlur(px, width, height) }
-    // 바닥에서는 창턱이 가까우니 위아래를 뒤집는다.
-    for (y in 0 until height / 2) for (x in 0 until width) {
-        val a = y * width + x
-        val b = (height - 1 - y) * width + x
-        val keep = px[a]; px[a] = px[b]; px[b] = keep
+    val pad = (width * SPILL_PAD).roundToInt()
+    val full = width + pad * 2
+    val row = IntArray(width)
+    var px = IntArray(full * height)
+    for (y in 0 until height) {
+        // 바닥에서는 창턱이 가까우니 위아래를 뒤집는다.
+        small.getPixels(row, 0, width, 0, height - 1 - y, width, 1)
+        for (x in 0 until width) px[y * full + pad + x] = row[x] or (0xFF shl 24)
     }
-    return Bitmap.createBitmap(px, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
+    val passes = 22
+    for (pass in 0 until passes) px = softened(px, full, height, fromRow = if (pass < 2) 0 else height * (pass - 2) / passes)
+    return Bitmap.createBitmap(px, full, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
-private fun boxBlur(px: IntArray, w: Int, h: Int): IntArray {
-    val out = IntArray(px.size)
-    for (y in 0 until h) for (x in 0 until w) {
-        var r = 0; var g = 0; var b = 0; var n = 0
+/** [fromRow] 줄부터 아래로 한 번 흐린다. 빈 자리는 색에 섞지 않고 옅어지기만 한다. */
+private fun softened(px: IntArray, w: Int, h: Int, fromRow: Int): IntArray {
+    val out = px.copyOf()
+    for (y in fromRow until h) for (x in 0 until w) {
+        var a = 0; var r = 0; var g = 0; var b = 0; var n = 0
         for (dy in -1..1) for (dx in -1..1) {
-            val c = px[(y + dy).coerceIn(0, h - 1) * w + (x + dx).coerceIn(0, w - 1)]
-            r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF; n++
+            val sx = x + dx
+            n++
+            if (sx < 0 || sx >= w) continue
+            val c = px[(y + dy).coerceIn(0, h - 1) * w + sx]
+            val alpha = c ushr 24
+            a += alpha; r += ((c shr 16) and 0xFF) * alpha; g += ((c shr 8) and 0xFF) * alpha; b += (c and 0xFF) * alpha
         }
-        out[y * w + x] = (0xFF shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
+        out[y * w + x] = if (a == 0) 0 else ((a / n) shl 24) or ((r / a) shl 16) or ((g / a) shl 8) or (b / a)
     }
     return out
 }
@@ -250,13 +263,14 @@ fun DrawScope.drawSpill(chapel: Chapel, light: ImageBitmap, at: Offset, width: F
         }) {
             drawImage(
                 light, srcOffset = IntOffset.Zero, srcSize = IntSize(light.width, light.height),
-                dstOffset = IntOffset.Zero, dstSize = IntSize(width.roundToInt(), length.roundToInt()),
+                dstOffset = IntOffset(-(width * SPILL_PAD).roundToInt(), 0), dstSize = IntSize((width * (1 + SPILL_PAD * 2)).roundToInt(), length.roundToInt()),
                 alpha = strength, filterQuality = FilterQuality.High
             )
         }
-        val fade = if (chapel.dark) listOf(Color.Black, Color.Black.copy(alpha = .55f), Color.Transparent)
-        else listOf(Color.Black, Color.Black.copy(alpha = .6f), Color.Transparent)
-        drawRect(Brush.verticalGradient(fade, area.top, area.bottom), area.topLeft, area.size, blendMode = BlendMode.DstIn)
+        // 밝은 벽에서는 본문이 묻히지 않게 창턱을 벗어나면 빨리 옅어진다.
+        val fade = if (chapel.dark) arrayOf(0f to Color.Black, .5f to Color.Black.copy(alpha = .55f), 1f to Color.Transparent)
+        else arrayOf(0f to Color.Black, .24f to Color.Black.copy(alpha = .62f), .6f to Color.Black.copy(alpha = .34f), 1f to Color.Transparent)
+        drawRect(Brush.verticalGradient(*fade, startY = area.top, endY = area.bottom), area.topLeft, area.size, blendMode = BlendMode.DstIn)
         canvas.restore()
     }
 }

@@ -44,7 +44,7 @@ class BibleRepository(
     val highlightedVerses: Flow<List<BibleVerse>> = bibleDao.getHighlightedVersesFlow().flowOn(Dispatchers.IO)
 
     /** 다 읽은 장. DB 가 아니라 설정에 두며, 백업과 "모두 삭제"가 함께 다룬다. */
-    private val readChapters by lazy {
+    internal val readChapters by lazy {
         ReadChapters(appContext.getSharedPreferences("veritas_bible_prefs", Context.MODE_PRIVATE))
     }
 

@@ -1,20 +1,30 @@
-Veritas Bible is an offline Korean & English Bible study app that works without an internet connection.
+The sixty-six books of the Bible stand as sixty-six stained-glass windows, and each group of panes is a chapter. Open a chapter and the view moves up to its glass, whose light falls across the page. Finish a chapter and its glass stays lit.
 
-[ Features ]
-• Full 66-book scripture in Korean (1910 revision, public domain) and English (World English Bible, public domain)
-• Fast keyword search across both languages
-• Per-verse highlights with color categories
-• Private study notes per verse — stored only on your device (encrypted with an app-built-in key)
-• Daily verse/chapter reading tracker with charts
-• User-defined reading goal with progress meter
-• Password-protected encrypted backup / restore (text payload)
-• System / light / dark themes, Korean / English UI
+The Korean and English texts are inside the app, so you can read without the internet.
 
-[ Privacy ]
-• Everything stays on your device.
-• No ads, no analytics SDKs, no remote servers.
-• Backup payloads leave the device only when you explicitly export them.
+[ Read ]
+• Text set in paragraphs, verse by verse, or Korean and English side by side
+• Three walls — night, dusk and day — and adjustable type size
+• Tap verses to highlight, write a note, copy or share
 
-[ Scripture Sources ]
-• Korean: Korean Bible 1910 (Public Domain, ebible.org)
-• English: World English Bible (Public Domain, ebible.org)
+[ Choose and search ]
+• Pick a book from a corridor of windows and a chapter from its panes
+• Search Korean and English together; the windows of the books a word appears in light up
+
+[ Study ]
+• Inductive study from observation and marking to interpretation, theme, outline and application
+• Tap words in the passage to mark them and link them to each other
+• Export the report as text or PDF, or print it
+
+[ Progress ]
+• A rose window of all 1,189 chapters, lit by what you have read
+• Verses and minutes per day, days in a row, and a chapter goal
+
+[ Your data ]
+• Notes, highlights, records and studies are stored only on your device
+• No ads, no analytics, no servers
+• Move to another device with a password-protected backup file
+
+[ Scripture sources ]
+• Korean: Korean Bible 1910 (public domain, ebible.org)
+• English: World English Bible (public domain, ebible.org)

@@ -78,7 +78,7 @@ val NightChapel = Chapel(
 val DuskChapel = Chapel(
     "SEPIA", false,
     stone = Color(0xFFE5CFA9), raised = Color(0xFFF0DFC1),
-    ink = Color(0xFF2E1D0E), soft = Color(0xFF634B33), faint = Color(0xFF735B41), lead = Color(0xFF241A12)
+    ink = Color(0xFF2E1D0E), soft = Color(0xFF634B33), faint = Color(0xFF69523A), lead = Color(0xFF241A12)
 )
 
 /** 낮: 흰 석회암. */
@@ -173,7 +173,7 @@ fun Modifier.stoneWall(chapel: Chapel, stone: ImageBitmap): Modifier {
     val brush = ShaderBrush(ImageShader(stone, TileMode.Repeated, TileMode.Repeated))
     return drawBehind {
         drawRect(chapel.stone)
-        drawRect(brush, alpha = if (chapel.dark) 0.34f else 0.30f)
+        drawRect(brush, alpha = if (chapel.dark) 0.32f else 0.24f)
     }
 }
 

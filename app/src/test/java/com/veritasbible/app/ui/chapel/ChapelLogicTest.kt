@@ -4,7 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.Color
 import androidx.test.core.app.ApplicationProvider
-import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,9 +21,9 @@ class ChapelLogicTest {
 
     /** 앱에 든 본문에서 책마다 장이 몇인지 센다. */
     private fun chaptersInText(): Map<Int, Int> {
-        val verses = JSONArray(context.assets.open("bible.json").bufferedReader().use { it.readText() })
+        val verses = JSONObject(context.assets.open("bible.json").bufferedReader().use { it.readText() }).getJSONArray("verses")
         val out = sortedMapOf<Int, MutableSet<Int>>()
-        for (i in 0 until verses.length()) verses.getJSONObject(i).let { out.getOrPut(it.getInt("bookId")) { mutableSetOf() } += it.getInt("chapter") }
+        for (i in 0 until verses.length()) verses.getJSONObject(i).let { out.getOrPut(it.getInt("b")) { mutableSetOf() } += it.getInt("c") }
         return out.mapValues { it.value.size }
     }
 
@@ -46,6 +46,15 @@ class ChapelLogicTest {
                 val y = (pane.center.y * ids.height).toInt().coerceIn(0, ids.height - 1)
                 assertEquals("$book 번 창 ${i + 1}장", i + 1, pixels[y * ids.width + x] and 0xFF)
             }
+        }
+    }
+
+    @Test
+    fun corridor_showsEveryBookOnceAndLeavesNoWindowAlone() {
+        for (columns in 2..8) {
+            val rows = corridor(columns).filterIsInstance<Stretch.Windows>().map { it.books }
+            assertEquals((1..66).toList(), rows.flatten())
+            assertTrue("$columns: $rows", rows.all { it.size in (if (columns > 2) 2 else 1)..columns })
         }
     }
 

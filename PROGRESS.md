@@ -1,5 +1,19 @@
 # Veritas Bible 진행 기록
 
+## 2026-12-31 - 예순여섯 개의 창: 화면 전면 재제작과 v2.0.0 준비 (#70)
+
+- GitHub Issue #70 생성, 워크트리 가지 `claude/new-veritas`에서 작업.
+- 미술: 책마다 창 그림 한 장(풍경·사물·빛만, 인물 얼굴과 신적 존재는 그리지 않음). `tools/windows/bake.py`가 그림의 납선을 따라 장 수만큼 유리를 나눠 `assets/windows/`에 굽는다. 원본 그림은 저장소 밖 `D:\Project\_veritas-art\windows`.
+- 화면: `ui/chapel/`(돌벽 `Chapel`, 창 `GlassWindow`, 회랑 `WindowGallery`, 장미창 `RoseWindow`, 본문 짜기 `ScriptureText`)을 새로 만들고 읽기·찾기·노트·통독·설정·첫 실행·연구 화면을 그 위로 옮김.
+- 글꼴: Noto Serif KR·Pretendard(둘 다 OFL)를 앱에 넣음. 저작권 표시는 설정 > 글꼴.
+- 자료: DB 이름·표·스키마(v6)·SharedPreferences 이름 그대로. 읽은 장은 `veritas_bible_prefs`에 새 키로 더함(이전 버전은 장별 기록이 없어 옮길 것이 없음).
+- 백업: `VB2.` 형식(AES-256-GCM, PBKDF2-HMAC-SHA256 21만 회)으로 저장. 1.8.5 형식은 파이썬으로 만든 고정 자료로 열리는지 시험함(`BackupCipherTest`).
+- 성경 본문 자료(`bible.json`)는 고치지 않음. 한국어 빈 절 114개는 출처 원문과 대조하지 못해 그대로 두고 화면에서 영어 본문을 보여 줌.
+- 없앤 것: 본문 자료 삭제(Purge) 단추. 하이라이트가 사라지고 연구 표시가 절에서 떨어지는데 얻는 것이 없었음.
+- Gradle 래퍼 9.3.1 → 9.5.1: 9.3.1은 이 PC에서 `settings.gradle.kts` 컴파일이 실패함.
+- 시험 추가: `BackupCipherTest`, `BackupFileTest`, `ReadChaptersTest`, `PassageTest`, `ChapelLogicTest`(66권 장 수, 유리마다 누를 수 있는지, 벽마다 글자 대비 4.5), `ScreensTest`(앱을 통째로 띄워 첫 실행부터 설정까지).
+- 버전 `2.0.0` / versionCode `11`. `docs/releases/v2.0.0.md`, `play_store/release_notes/v2.0.0.txt` 작성.
+
 ## 2026-12-26 - 완성도 점검 결함 수정 및 v1.8.5 릴리즈 준비 (#67)
 
 - GitHub Issue #67 `완성도 점검 결함 수정 (v1.8.5)` 생성.

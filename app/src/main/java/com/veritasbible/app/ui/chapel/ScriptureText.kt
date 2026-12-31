@@ -82,8 +82,7 @@ fun typeset(text: String): String =
     text.replace('`', '‘').replace('\'', '’').replace(" ?", "?").replace(" !", "!").trim()
 
 /** 우리말 자료가 비어 있어 영어 본문이 대신 들어간 절인지. */
-fun missingKorean(verse: BibleVerse): Boolean =
-    verse.text == verse.textEn && verse.text.none { it in '가'..'힣' }
+fun missingKorean(verse: BibleVerse): Boolean = verse.text.none { it in '가'..'힣' }
 
 class SetText(val text: AnnotatedString, val ranges: List<Pair<BibleVerse, TextRange>>) {
     fun verseAt(offset: Int): BibleVerse? =
