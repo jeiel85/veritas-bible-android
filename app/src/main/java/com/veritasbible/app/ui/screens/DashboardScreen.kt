@@ -3,6 +3,7 @@ package com.veritasbible.app.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -52,45 +53,64 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     val minutes = logs.sumOf { it.sessionDurationSec } / 60
     var editing by remember { mutableStateOf(false) }
 
-    LazyColumn(
-        modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = WindowInsets.statusBars.asPaddingValues().let { PaddingValues(start = 24.dp, end = 24.dp, top = it.calculateTopPadding() + 22.dp, bottom = 40.dp) }
-    ) {
-        item {
-            RoseWindow(read, trf("rose_a11y", total, done), Modifier.widthIn(max = 560.dp).fillMaxWidth())
-            Spacer(Modifier.height(26.dp))
-        }
-        item {
-            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(number(done), style = TextStyle(fontFamily = TitleLight, fontSize = 84.sp, lineHeight = 90.sp, letterSpacing = (-3).sp, color = chapel.ink), modifier = Modifier.testTag("rose_done"))
-                    Text(
-                        trf("rose_of", number(total)), modifier = Modifier.padding(start = 12.dp, bottom = 18.dp).semantics { heading() },
-                        style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 26.sp, color = chapel.soft)
-                    )
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val rose = @Composable { m: Modifier -> RoseWindow(read, trf("rose_a11y", total, done), m) }
+    val record: LazyListScope.() -> Unit = {
+            item {
+                Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(number(done), style = TextStyle(fontFamily = TitleLight, fontSize = 84.sp, lineHeight = 90.sp, letterSpacing = (-3).sp, color = chapel.ink), modifier = Modifier.testTag("rose_done"))
+                        Text(
+                            trf("rose_of", number(total)), modifier = Modifier.padding(start = 12.dp, bottom = 18.dp).semantics { heading() },
+                            style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 26.sp, color = chapel.soft)
+                        )
+                    }
+                    if (done == 0) Text(tr("rose_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
+                    Spacer(Modifier.height(30.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Figure(number(streak), tr("dash_streak_days"), Modifier.weight(1f).testTag("streak_tracker_card"))
+                        Figure(number(logs.sumOf { it.countVerses }), tr("dash_verses"), Modifier.weight(1f))
+                        Figure(if (minutes >= 600) number((minutes / 60).toInt()) else number(minutes.toInt()), tr(if (minutes >= 600) "dash_hours" else "dash_minutes"), Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(38.dp))
+                    SectionLabel(tr("dash_week"))
+                    WeekLancets(logs, accent)
+                    Spacer(Modifier.height(38.dp))
+                    goal?.let { GoalStrip(it, accent) { editing = true } }
+                    Spacer(Modifier.height(38.dp))
+                    SectionLabel(tr("dash_days"))
+                    if (logs.isEmpty()) Text(tr("dash_days_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
                 }
-                if (done == 0) Text(tr("rose_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
-                Spacer(Modifier.height(30.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Figure(number(streak), tr("dash_streak_days"), Modifier.weight(1f).testTag("streak_tracker_card"))
-                    Figure(number(logs.sumOf { it.countVerses }), tr("dash_verses"), Modifier.weight(1f))
-                    Figure(if (minutes >= 600) number((minutes / 60).toInt()) else number(minutes.toInt()), tr(if (minutes >= 600) "dash_hours" else "dash_minutes"), Modifier.weight(1f))
+            }
+            items(logs.take(14), key = { it.id }) { log ->
+                Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(dayLabel(log.dateString), style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = chapel.ink), modifier = Modifier.weight(1f))
+                    Text(trf("dash_day_line", log.countVerses, log.sessionDurationSec / 60), style = WholeWords.copy(fontFamily = Ui, fontSize = 14.sp, color = chapel.soft))
                 }
-                Spacer(Modifier.height(38.dp))
-                SectionLabel(tr("dash_week"))
-                WeekLancets(logs, accent)
-                Spacer(Modifier.height(38.dp))
-                goal?.let { GoalStrip(it, accent) { editing = true } }
-                Spacer(Modifier.height(38.dp))
-                SectionLabel(tr("dash_days"))
-                if (logs.isEmpty()) Text(tr("dash_days_empty"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft)
             }
-        }
-        items(logs.take(14), key = { it.id }) { log ->
-            Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(dayLabel(log.dateString), style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = chapel.ink), modifier = Modifier.weight(1f))
-                Text(trf("dash_day_line", log.countVerses, log.sessionDurationSec / 60), style = WholeWords.copy(fontFamily = Ui, fontSize = 14.sp, color = chapel.soft))
+    }
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight && maxWidth >= 720.dp) {
+            // 눕힌 화면: 장미창은 왼쪽 벽에 통째로 서고 기록만 오른쪽에서 흐른다.
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxHeight().padding(start = 28.dp, end = 12.dp, top = top + 12.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
+                    rose(Modifier.widthIn(max = 680.dp).aspectRatio(1f))
+                }
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally,
+                    contentPadding = PaddingValues(start = 24.dp, end = 36.dp, top = top + 22.dp, bottom = 40.dp), content = record
+                )
             }
+        } else LazyColumn(
+            Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = top + 22.dp, bottom = 40.dp)
+        ) {
+            item {
+                rose(Modifier.widthIn(max = 560.dp).fillMaxWidth())
+                Spacer(Modifier.height(26.dp))
+            }
+            record()
         }
     }
 

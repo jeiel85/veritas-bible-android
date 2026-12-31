@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
@@ -117,6 +118,33 @@ class ScreensTest {
             tap("notes_side_light")
             waitText("요한복음 1:1")
             shot("04_notes")
+        }
+    }
+
+    /**
+     * 화면을 돌리면 화면이 통째로 다시 만들어진다. 읽던 자리와 고른 절이 그대로 있어야 한다.
+     * 쓰던 메모도 남아야 하지만, 글 상자가 든 대화 상자는 Robolectric 에서 쉬는 때가 오지 않아 기기에서 본다.
+     */
+    @Test
+    fun turningTheDevice_keepsThePlaceAndThePickedVerse() {
+        returning("요한복음", 3)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("passage_1")
+            compose.onNodeWithTag("scripture_list").performScrollToIndex(4)
+            compose.waitForIdle()
+            assertTrue(compose.onAllNodesWithTag("passage_1").fetchSemanticsNodes().isEmpty())
+            it.recreate()
+            compose.waitUntil(20_000) { compose.onAllNodesWithTag("scripture_list").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            assertTrue("맨 위로 돌아갔다", compose.onAllNodesWithTag("passage_1").fetchSemanticsNodes().isEmpty())
+
+            compose.onNodeWithTag("scripture_list").performScrollToIndex(1)
+            wait("passage_1")
+            compose.onNodeWithTag("passage_1").performTouchInput { click(topLeft + Offset(60f, 40f)) }
+            wait("action_palette_card")
+            it.recreate()
+            wait("action_palette_card")
+            assertTrue(compose.onAllNodes(hasText("요한복음 3:1")).fetchSemanticsNodes().isNotEmpty())
         }
     }
 

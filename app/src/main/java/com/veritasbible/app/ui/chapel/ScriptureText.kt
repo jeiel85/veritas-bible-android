@@ -94,8 +94,8 @@ fun setPassage(passage: Passage, english: Boolean, number: SpanStyle, absent: Sp
     val text = buildAnnotatedString {
         passage.verses.forEachIndexed { i, v ->
             val start = length
-            withStyle(number) { append(v.verse.toString()) }
-            append('\u2009')
+            // 끊기지 않는 빈칸이라 번호만 줄 끝에 남지 않는다.
+            withStyle(number) { append(v.verse.toString()); append('\u00A0') }
             if (!english && missingKorean(v)) withStyle(absent) { append(typeset(v.textEn)) }
             else append(typeset(if (english) v.textEn else v.text))
             ranges += v to TextRange(start, length)

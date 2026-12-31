@@ -65,7 +65,7 @@ fun SearchScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier, onNav
     LaunchedEffect(query) { if (list.firstVisibleItemIndex > 0) list.scrollToItem(0) }
 
     Column(modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp)) {
+        Column(Modifier.padding(horizontal = 24.dp).widthIn(max = 720.dp).fillMaxWidth()) {
             Spacer(Modifier.height(14.dp))
             CarvedField(query, viewModel::setSearchQuery, tr("search_placeholder"), tr("common_clear"), "search_text_input")
             Spacer(Modifier.height(18.dp))

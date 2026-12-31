@@ -2,10 +2,9 @@ package com.veritasbible.app.study.data
 
 import androidx.room.Dao
 import androidx.room.Delete
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -20,7 +19,7 @@ interface StudySessionDao {
     @Query("SELECT * FROM study_sessions WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): StudySession?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(session: StudySession)
 
     @Update
@@ -42,7 +41,7 @@ interface StudyObservationDao {
     @Query("SELECT * FROM study_observations WHERE sessionId = :sessionId AND questionKey = :questionKey LIMIT 1")
     suspend fun findByQuestion(sessionId: String, questionKey: String): StudyObservation?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(observation: StudyObservation)
 
     @Update
@@ -61,7 +60,7 @@ interface StudyDivisionDao {
     @Query("SELECT * FROM study_divisions WHERE sessionId = :sessionId ORDER BY orderIndex ASC, startChapter ASC, startVerse ASC")
     fun observeBySession(sessionId: String): Flow<List<StudyDivision>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(division: StudyDivision)
 
     @Update
@@ -86,7 +85,7 @@ interface StudyMarkupDao {
     @Query("SELECT * FROM study_markups WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): StudyMarkup?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(markup: StudyMarkup)
 
     @Update
@@ -102,7 +101,7 @@ interface StudyMarkupLinkDao {
     @Query("SELECT * FROM study_markup_links WHERE sessionId = :sessionId ORDER BY createdAt ASC")
     fun observeBySession(sessionId: String): Flow<List<StudyMarkupLink>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(link: StudyMarkupLink)
 
     @Query("DELETE FROM study_markup_links WHERE id = :id")
@@ -121,7 +120,7 @@ interface StudyCharacterTagDao {
     @Query("SELECT * FROM study_character_tags WHERE sessionId = :sessionId AND targetType = :targetType AND targetId = :targetId ORDER BY createdAt ASC")
     suspend fun findForTarget(sessionId: String, targetType: String, targetId: String): List<StudyCharacterTag>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(tag: StudyCharacterTag)
 
     @Query("DELETE FROM study_character_tags WHERE id = :id")
@@ -140,7 +139,7 @@ interface StudyApplicationDao {
     @Query("SELECT * FROM study_applications WHERE sessionId = :sessionId LIMIT 1")
     suspend fun findBySession(sessionId: String): StudyApplication?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(application: StudyApplication)
 
     @Update
@@ -159,7 +158,7 @@ interface StudyInterpretationDao {
     @Query("SELECT * FROM study_interpretations WHERE sessionId = :sessionId AND linkedMarkupId = :markupId")
     suspend fun findByLinkedMarkup(sessionId: String, markupId: String): List<StudyInterpretation>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(note: StudyInterpretation)
 
     @Update
@@ -178,7 +177,7 @@ interface StudyThemeCheckDao {
     @Query("SELECT * FROM study_theme_checks WHERE sessionId = :sessionId AND checkKey = :checkKey LIMIT 1")
     suspend fun findByKey(sessionId: String, checkKey: String): StudyThemeCheck?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(check: StudyThemeCheck)
 }
 
@@ -197,7 +196,7 @@ interface StudyPropositionDao {
     @Query("SELECT * FROM study_propositions WHERE sessionId = :sessionId AND linkedDivisionIds LIKE '%' || :divisionId || '%'")
     suspend fun findByLinkedDivision(sessionId: String, divisionId: String): List<StudyProposition>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(proposition: StudyProposition)
 
     @Update
@@ -216,7 +215,7 @@ interface StudyOutlineNodeDao {
     @Query("SELECT * FROM study_outline_nodes WHERE sessionId = :sessionId AND linkedDivisionId = :divisionId")
     suspend fun findByLinkedDivision(sessionId: String, divisionId: String): List<StudyOutlineNode>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(node: StudyOutlineNode)
 
     @Update

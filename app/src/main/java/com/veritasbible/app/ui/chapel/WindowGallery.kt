@@ -165,14 +165,17 @@ private fun Corridor(
                 }
             }
         }
-        // 상태 막대 밑으로 지나가는 창은 어둠 속으로 물러난다.
-        val veil = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 20.dp
-        Spacer(Modifier.fillMaxWidth().height(veil).drawBehind { drawRect(Brush.verticalGradient(0f to chapel.stone.copy(alpha = .94f), .6f to chapel.stone.copy(alpha = .7f), 1f to chapel.stone.copy(alpha = 0f))) })
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(8.dp)
-                .drawBehind { drawCircle(chapel.stone.copy(alpha = .86f)) }
-        ) { Icon(Icons.Rounded.Close, tr("common_close"), tint = chapel.ink) }
+        // 위로 지나가는 창과 이름은 닫기 단추에 잘리지 않고 벽 속으로 물러난다. 맨 위에 서 있을 때는 상태 막대만 가린다.
+        val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+        val walked by remember { derivedStateOf { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / 160f).coerceAtMost(1f) } }
+        Spacer(Modifier.fillMaxWidth().height(top + 104.dp).drawBehind {
+            val rest = (top + 20.dp).toPx()
+            drawRect(Brush.verticalGradient(0f to chapel.stone.copy(alpha = .94f), .6f to chapel.stone.copy(alpha = .7f), 1f to chapel.stone.copy(alpha = 0f), endY = rest), size = Size(size.width, rest))
+            if (walked > 0f) drawRect(Brush.verticalGradient(0f to chapel.stone, .56f to chapel.stone.copy(alpha = .94f), 1f to chapel.stone.copy(alpha = 0f)), alpha = walked)
+        })
+        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(8.dp)) {
+            Icon(Icons.Rounded.Close, tr("common_close"), tint = chapel.ink)
+        }
     }
 }
 
@@ -296,7 +299,7 @@ private fun BeforeWindow(
                         }) else Box(Modifier.fillMaxSize().drawBehind {
                             // 흰 유리 위에서도 숫자가 보이게 뒤를 살짝 눌러 준다.
                             val r = (fs * 1.05f).dp.toPx()
-                            drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = .44f), .5f to Color.Black.copy(alpha = .30f), 1f to Color.Transparent, center = center, radius = r), r)
+                            drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = .28f), .5f to Color.Black.copy(alpha = .19f), 1f to Color.Transparent, center = center, radius = r), r)
                         })
                         Text(
                             chapter.toString(),

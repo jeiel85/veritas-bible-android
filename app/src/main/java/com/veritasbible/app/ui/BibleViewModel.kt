@@ -15,6 +15,8 @@ import com.veritasbible.app.data.ReadingLog
 import com.veritasbible.app.data.ReadingSessionPolicy
 import com.veritasbible.app.repository.BibleRepository
 import com.veritasbible.app.util.LanguageManager
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -471,16 +473,29 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------ SOVEREIGN BACKUPS AND SHARES ------------------
 
-    fun exportBackup(password: String, onFailed: () -> Unit = {}, onExported: (String) -> Unit) {
-        viewModelScope.launch {
+    /** 만들어 두고 아직 내보내지 않은 백업. 파일을 고르는 동안 화면이 다시 만들어져도 남는다. */
+    private val _madeBackup = MutableStateFlow("")
+    val madeBackup: StateFlow<String> = _madeBackup.asStateFlow()
+
+    private var making: Job? = null
+
+    /** 만들던 것도 그만둔다. 창을 닫은 뒤에 끝나면 옛 백업이 다음 번에 나타난다. */
+    fun dropMadeBackup() {
+        making?.cancel()
+        _madeBackup.value = ""
+    }
+
+    fun exportBackup(password: String, onDone: () -> Unit = {}) {
+        making = viewModelScope.launch {
             try {
-                val cipherString = repository.exportEncryptedBackup(password)
-                onExported(cipherString)
+                _madeBackup.value = repository.exportEncryptedBackup(password)
                 setOperationsMessage(text("vm_backup_created"))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                onFailed()
                 setOperationsMessage(text("vm_backup_failed", e.localizedMessage ?: e.javaClass.simpleName))
             }
+            onDone()
         }
     }
 
@@ -501,10 +516,14 @@ class BibleViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** 만든 백업을 사용자가 고른 파일에 쓴다. */
-    fun saveBackupFile(uri: android.net.Uri, payload: String) {
+    fun saveBackupFile(uri: android.net.Uri) {
+        val payload = _madeBackup.value
+        // 파일을 고르는 사이 앱이 정리되면 만든 백업도 사라진다. 빈 파일을 백업으로 믿지 않게 알린다.
+        if (payload.isEmpty()) return setOperationsMessage(text("vm_backup_lost"))
         viewModelScope.launch {
             try {
                 BackupFile.write(getApplication<Application>().contentResolver, uri, payload)
+                dropMadeBackup()
                 setOperationsMessage(text("vm_backup_saved"))
             } catch (e: java.io.IOException) {
                 setOperationsMessage(text("vm_backup_failed", e.localizedMessage ?: e.javaClass.simpleName))

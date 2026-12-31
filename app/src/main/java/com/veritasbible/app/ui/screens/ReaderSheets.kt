@@ -83,74 +83,78 @@ internal fun VersePalette(
     val copiedOne = tr("reader_copied_single")
     val copiedMany = trf("reader_copied_range", verses.size)
 
-    Column(
+    Box(
         modifier.fillMaxWidth()
             .drawBehind {
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, .10f to chapel.raised, 1f to chapel.raised))
             }
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .padding(start = 24.dp, end = 12.dp, top = 34.dp, bottom = 14.dp)
-            .testTag("action_palette_card")
+            .testTag("action_palette_card"),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(reference, style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 26.sp, color = chapel.ink))
-                Text(
-                    if (verses.size == 1) tr("reader_range_hint") else trf("reader_range_count", verses.size),
-                    style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft)
-                )
+        // 넓은 화면에서 유리 조각이 납작하게 늘어나지 않게 폭을 묶는다.
+        Column(Modifier.widthIn(max = 620.dp).fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(reference, style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 26.sp, color = chapel.ink))
+                    Text(
+                        if (verses.size == 1) tr("reader_range_hint") else trf("reader_range_count", verses.size),
+                        style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft)
+                    )
+                }
+                IconButton(onClick = onClear) { Icon(Icons.Rounded.Close, tr("reader_clear_selection"), tint = chapel.ink) }
             }
-            IconButton(onClick = onClear) { Icon(Icons.Rounded.Close, tr("reader_clear_selection"), tint = chapel.ink) }
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            HighlightGlass.forEachIndexed { i, (hex, color) ->
-                val on = common.equals(hex, ignoreCase = true)
-                val label = tr(ColorNames[i])
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                HighlightGlass.forEachIndexed { i, (hex, color) ->
+                    val on = common.equals(hex, ignoreCase = true)
+                    val label = tr(ColorNames[i])
+                    Box(
+                        Modifier.weight(1f).height(52.dp)
+                            .selectable(selected = on, role = Role.RadioButton) { verses.forEach { viewModel.toggleHighlight(it.id, if (on) null else hex) } }
+                            .semantics { contentDescription = label }
+                            .testTag("highlight_$i")
+                    ) {
+                        Canvas(Modifier.fillMaxSize().padding(if (on) 0.dp else 4.dp)) {
+                            drawShard(color, i + 3, chapel.lead)
+                            if (on) drawPath(shardPath(size, i + 3), chapel.ink, style = Stroke(2.4.dp.toPx()))
+                        }
+                    }
+                }
+                val clear = tr("reader_clear_highlight")
                 Box(
-                    Modifier.weight(1f).height(52.dp)
-                        .selectable(selected = on, role = Role.RadioButton) { verses.forEach { viewModel.toggleHighlight(it.id, if (on) null else hex) } }
-                        .semantics { contentDescription = label }
-                        .testTag("highlight_$i")
+                    Modifier.weight(1f).height(52.dp).clickable(enabled = verses.any { it.highlightColor != null }, role = Role.Button) { verses.forEach { viewModel.toggleHighlight(it.id, null) } }
+                        .semantics { contentDescription = clear }
                 ) {
-                    Canvas(Modifier.fillMaxSize().padding(if (on) 0.dp else 4.dp)) {
-                        drawShard(color, i + 3, chapel.lead)
-                        if (on) drawPath(shardPath(size, i + 3), chapel.ink, style = Stroke(2.4.dp.toPx()))
+                    Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+                        val a = if (verses.any { it.highlightColor != null }) .8f else .28f
+                        drawPath(shardPath(size, 9), chapel.ink.copy(alpha = a), style = Stroke(1.6.dp.toPx()))
+                        drawLine(chapel.ink.copy(alpha = a), Offset(size.width * .30f, size.height * .72f), Offset(size.width * .70f, size.height * .28f), 1.6.dp.toPx())
                     }
                 }
             }
-            val clear = tr("reader_clear_highlight")
-            Box(
-                Modifier.weight(1f).height(52.dp).clickable(enabled = verses.any { it.highlightColor != null }, role = Role.Button) { verses.forEach { viewModel.toggleHighlight(it.id, null) } }
-                    .semantics { contentDescription = clear }
-            ) {
-                Canvas(Modifier.fillMaxSize().padding(4.dp)) {
-                    val a = if (verses.any { it.highlightColor != null }) .8f else .28f
-                    drawPath(shardPath(size, 9), chapel.ink.copy(alpha = a), style = Stroke(1.6.dp.toPx()))
-                    drawLine(chapel.ink.copy(alpha = a), Offset(size.width * .30f, size.height * .72f), Offset(size.width * .70f, size.height * .28f), 1.6.dp.toPx())
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val each = Modifier.weight(1f)
+                StoneButton(tr("reader_study_btn"), accent, true, each.testTag("action_start_study_button")) {
+                    onClear()
+                    onStartStudy(ReaderStudyRange(first.book, first.bookEn, first.bookId, first.chapter, first.verse, last.chapter, last.verse))
                 }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val each = Modifier.weight(1f)
-            StoneButton(tr("reader_study_btn"), accent, true, each.testTag("action_start_study_button")) {
-                onClear()
-                onStartStudy(ReaderStudyRange(first.book, first.bookEn, first.bookId, first.chapter, first.verse, last.chapter, last.verse))
-            }
-            StoneButton(tr("reader_note_btn"), accent, false, each.testTag("action_memo_button"), enabled = verses.size == 1) { noting = true }
-            StoneButton(tr("reader_copy_btn"), accent, false, each) {
-                val body = verses.joinToString(" ") { typeset(if (english) it.textEn else it.text) }
-                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(reference, "[$reference] $body"))
-                viewModel.setOperationsMessage(if (verses.size == 1) copiedOne else copiedMany)
-                onClear()
-            }
-            StoneButton(tr("reader_share_btn"), accent, false, each) {
-                val ko = verses.joinToString("\n") { "${it.verse} ${typeset(it.text)}" }
-                val en = verses.joinToString(" ") { it.textEn }
-                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "[$reference]\n$ko\n($en)") }
-                context.startActivity(Intent.createChooser(send, chooser))
-                onClear()
+                StoneButton(tr("reader_note_btn"), accent, false, each.testTag("action_memo_button"), enabled = verses.size == 1) { noting = true }
+                StoneButton(tr("reader_copy_btn"), accent, false, each) {
+                    val body = verses.joinToString(" ") { typeset(if (english) it.textEn else it.text) }
+                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(reference, "[$reference] $body"))
+                    viewModel.setOperationsMessage(if (verses.size == 1) copiedOne else copiedMany)
+                    onClear()
+                }
+                StoneButton(tr("reader_share_btn"), accent, false, each) {
+                    val ko = verses.joinToString("\n") { "${it.verse} ${typeset(it.text)}" }
+                    val en = verses.joinToString(" ") { it.textEn }
+                    val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "[$reference]\n$ko\n($en)") }
+                    context.startActivity(Intent.createChooser(send, chooser))
+                    onClear()
+                }
             }
         }
     }
@@ -192,20 +196,21 @@ internal fun TypeSheet(viewModel: BibleViewModel, accent: Color, onDismiss: () -
     val perVerse by viewModel.verseByVerse.collectAsState()
     val wall by viewModel.readerTheme.collectAsState()
     ModalBottomSheet(
-        onDismissRequest = onDismiss, containerColor = chapel.raised, contentColor = chapel.ink,
+        // 눕힌 화면에서 반만 열리면 아래쪽 '벽' 고르기가 숨는다.
+        onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = chapel.raised, contentColor = chapel.ink,
         shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp), scrimColor = Color.Black.copy(alpha = .28f), dragHandle = null
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 24.dp, bottom = 28.dp)) {
             SheetLabel(trf("type_size", points))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("가", style = WholeWords.copy(fontFamily = Scripture, fontSize = 14.sp, color = chapel.soft))
+                Text(if (isEnglishUi()) "A" else "가", style = WholeWords.copy(fontFamily = Scripture, fontSize = 14.sp, color = chapel.soft))
                 Slider(
                     value = points.toFloat(), onValueChange = { viewModel.changeReaderFontSize(it.toInt() - points) },
                     valueRange = ReaderPreferences.MIN_FONT_SIZE.toFloat()..ReaderPreferences.MAX_FONT_SIZE.toFloat(),
                     colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = chapel.ink.copy(alpha = .16f)),
                     modifier = Modifier.weight(1f).padding(horizontal = 14.dp).testTag("type_size_slider")
                 )
-                Text("가", style = WholeWords.copy(fontFamily = Scripture, fontSize = 27.sp, color = chapel.ink))
+                Text(if (isEnglishUi()) "A" else "가", style = WholeWords.copy(fontFamily = Scripture, fontSize = 27.sp, color = chapel.ink))
             }
             Spacer(Modifier.height(18.dp))
             SheetLabel(tr("type_language"))

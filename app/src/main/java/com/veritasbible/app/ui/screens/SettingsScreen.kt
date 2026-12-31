@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,7 +41,14 @@ fun SettingsScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     val installed by viewModel.isBibleDownloaded.collectAsState()
     val loading by viewModel.isDownloading.collectAsState()
     val progress by viewModel.downloadProgress.collectAsState()
-    var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
+    // 파일을 고르고 돌아올 때 창이 닫혀 있어도 결과를 받도록 화면에 둔다.
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupFile.MIME)) { uri ->
+        if (uri != null) {
+            viewModel.saveBackupFile(uri)
+            dialog = null
+        }
+    }
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 24.dp),
@@ -86,7 +94,10 @@ fun SettingsScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
     }
 
     when (dialog) {
-        SettingsDialog.EXPORT -> ExportDialog(viewModel) { dialog = null }
+        SettingsDialog.EXPORT -> ExportDialog(viewModel, onSave = { save.launch("veritas-bible-${BibleRepository.todayString()}.txt") }) {
+            viewModel.dropMadeBackup()
+            dialog = null
+        }
         SettingsDialog.IMPORT -> ImportDialog(viewModel) { dialog = null }
         SettingsDialog.LICENSES -> LicensesDialog { dialog = null }
         SettingsDialog.WIPE -> AlertDialog(
@@ -112,21 +123,16 @@ private fun Part(title: String, note: String?) {
 }
 
 @Composable
-private fun ExportDialog(viewModel: BibleViewModel, onDismiss: () -> Unit) {
+private fun ExportDialog(viewModel: BibleViewModel, onSave: () -> Unit, onDismiss: () -> Unit) {
     val chapel = LocalChapel.current
     val context = LocalContext.current
     var password by remember { mutableStateOf("") }
-    var payload by remember { mutableStateOf("") }
+    val payload by viewModel.madeBackup.collectAsState()
     var working by remember { mutableStateOf(false) }
     val copied = tr("backup_msg_copied")
     val tooLarge = tr("backup_msg_too_large")
     val chooser = tr("backup_share_btn")
-    val file = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupFile.MIME)) { uri ->
-        if (uri != null) {
-            viewModel.saveBackupFile(uri, payload)
-            onDismiss()
-        }
-    }
+    val noPicker = tr("backup_no_picker")
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = chapel.raised,
         title = { Text(tr("backup_export_title"), style = MaterialTheme.typography.titleLarge) },
@@ -138,7 +144,11 @@ private fun ExportDialog(viewModel: BibleViewModel, onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().testTag("backup_password_field")
                 ) else {
                     StoneButton(tr("backup_save_file"), MaterialTheme.colorScheme.primary, true, Modifier.fillMaxWidth().testTag("save_backup_button")) {
-                        file.launch("veritas-bible-${BibleRepository.todayString()}.txt")
+                        try {
+                            onSave()
+                        } catch (_: ActivityNotFoundException) {
+                            viewModel.setOperationsMessage(noPicker)
+                        }
                     }
                     StoneButton(tr("reader_copy_btn"), MaterialTheme.colorScheme.primary, false, Modifier.fillMaxWidth().testTag("copy_backup_button")) {
                         // 클립보드와 공유는 한 번에 넘길 수 있는 크기가 정해져 있어, 넘치면 앱이 꺼진다.
@@ -163,7 +173,7 @@ private fun ExportDialog(viewModel: BibleViewModel, onDismiss: () -> Unit) {
             if (payload.isEmpty()) TextButton(
                 onClick = {
                     working = true
-                    viewModel.exportBackup(password.trim(), onFailed = { working = false }) { payload = it; working = false }
+                    viewModel.exportBackup(password.trim()) { working = false }
                 },
                 enabled = password.isNotBlank() && !working, modifier = Modifier.testTag("generate_backup_button")
             ) { Text(tr(if (working) "backup_working" else "backup_create_btn")) }
@@ -181,7 +191,7 @@ private fun ImportDialog(viewModel: BibleViewModel, onDismiss: () -> Unit) {
     var pasted by remember { mutableStateOf("") }
     var fromFile by remember { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
-    var wipeStudy by remember { mutableStateOf(false) }
+    var wipeStudy by rememberSaveable { mutableStateOf(false) }
     val payload = fromFile ?: pasted.trim()
     val noPicker = tr("backup_no_picker")
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

@@ -55,6 +55,34 @@ class StudyBackupTest {
         dst.close()
     }
 
+    /** 덮어쓰지 않고 되살리면, 백업을 만든 뒤에 더 적은 것이 남아 있어야 한다. */
+    @Test
+    fun `merging a backup keeps what was written after it`() = runTest {
+        val repo = StudyRepository(
+            src.studySessionDao(), src.studyObservationDao(), src.studyDivisionDao(),
+            src.studyApplicationDao(), src.studyMarkupDao(), src.studyMarkupLinkDao(),
+            src.studyCharacterTagDao(), src.studyInterpretationDao(), src.studyThemeCheckDao(),
+            src.studyPropositionDao(), src.studyOutlineNodeDao()
+        )
+        val session = repo.createSession(
+            title = "요한복음 1 연구",
+            book = "요한복음", bookEn = "John", bookId = 43,
+            startChapter = 1, startVerse = 1, endChapter = 1, endVerse = 18
+        )
+        repo.addObservation(session.id, "백업 전에 적은 관찰")
+        val subject = repo.addMarkup(session.id, 1, "요한복음", 1, 1, 0, 3, "태초에", MarkType.SUBJECT)
+        val backup = StudyBackup.exportTo(src)
+
+        repo.addObservation(session.id, "백업 뒤에 적은 관찰")
+        val verb = repo.addMarkup(session.id, 1, "요한복음", 1, 1, 4, 8, "계시니라", MarkType.VERB)
+        repo.addMarkupLink(session.id, subject.id, verb.id, LinkType.SUBJECT_VERB)
+        StudyBackup.importFrom(src, backup, wipeBeforeImport = false)
+
+        assertEquals(setOf("백업 전에 적은 관찰", "백업 뒤에 적은 관찰"), repo.observeObservations(session.id).first().map { it.answer }.toSet())
+        assertEquals(2, repo.observeMarkups(session.id).first().size)
+        assertEquals(1, repo.observeMarkupLinks(session.id).first().size)
+    }
+
     @Test
     fun `roundtrip preserves every study domain table`() = runTest {
         val srcRepo = StudyRepository(

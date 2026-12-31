@@ -30,6 +30,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -148,8 +152,11 @@ private fun ReaderRoom(
 
     var picker by rememberSaveable { mutableStateOf(Picker.NONE) }
     var showType by rememberSaveable { mutableStateOf(false) }
-    var anchor by remember(book, chapter) { mutableStateOf<BibleVerse?>(null) }
-    var target by remember(book, chapter) { mutableStateOf<BibleVerse?>(null) }
+    // 고른 절은 번호로 기억한다. 화면을 돌려도 고르던 것과 쓰던 메모가 남는다.
+    var anchorVerse by rememberSaveable(book, chapter) { mutableIntStateOf(0) }
+    var targetVerse by rememberSaveable(book, chapter) { mutableIntStateOf(0) }
+    val anchor = if (here) verses.firstOrNull { it.verse == anchorVerse } else null
+    val target = if (here) verses.firstOrNull { it.verse == targetVerse } else null
     var arrived by remember(book, chapter) { mutableIntStateOf(0) }
     val picked = remember(anchor, target, verses) {
         val a = anchor ?: return@remember emptyList()
@@ -158,15 +165,24 @@ private fun ReaderRoom(
         verses.filter { it.verse in range }
     }
     val pickedIds = remember(picked, arrived) { picked.mapTo(HashSet()) { it.id }.also { if (arrived != 0) it += arrived } }
-    fun clearPick() { anchor = null; target = null }
+    fun clearPick() { anchorVerse = 0; targetVerse = 0 }
     BackHandler(enabled = anchor != null) { clearPick() }
 
     val list = rememberLazyListState()
     val layouts = remember(passages) { mutableStateMapOf<Int, Pair<SetText, TextLayoutResult>>() }
     ReadingClock(viewModel)
 
-    // 다른 장을 열면 맨 위에서 시작한다.
-    LaunchedEffect(book, chapter) { if (viewModel.pendingScrollVerse.value == null) list.scrollToItem(0) }
+    // 다른 장을 열면 맨 위에서 시작한다. 화면을 돌린 것뿐이면 읽던 자리를 지킨다.
+    var opened by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(book, chapter) {
+        val place = "$book:$chapter"
+        if (opened != place && viewModel.pendingScrollVerse.value == null) list.scrollToItem(0)
+        opened = place
+    }
+    // 앱이 정리됐다가 돌아오면 본문이 뜬 뒤에 목록을 놓아야 기억한 자리가 살아난다.
+    val resuming = remember { list.firstVisibleItemIndex > 0 }
+    var laidOut by remember { mutableStateOf(false) }
+    if (passages.isNotEmpty()) laidOut = true
 
     // 검색 결과·메모에서 넘어온 절까지 내려가 잠깐 표시한다. 그 장의 본문이 뜬 뒤에 한 번만.
     LaunchedEffect(pending, passages) {
@@ -187,7 +203,7 @@ private fun ReaderRoom(
 
     // 고른 절이 팔레트에 가리면 그 위로 끌어 올린다.
     var paletteHeight by remember { mutableIntStateOf(0) }
-    LaunchedEffect(target, paletteHeight) {
+    LaunchedEffect(targetVerse, paletteHeight) {
         val v = target ?: return@LaunchedEffect
         val at = passages.indexOfFirst { v.verse in it }
         val info = list.layoutInfo
@@ -243,9 +259,9 @@ private fun ReaderRoom(
     fun tap(v: BibleVerse) {
         val a = anchor
         when {
-            a == null -> { anchor = v; target = v }
+            a == null -> { anchorVerse = v.verse; targetVerse = v.verse }
             a.id == v.id && target?.id == v.id -> clearPick()
-            else -> target = v
+            else -> targetVerse = v.verse
         }
     }
 
@@ -298,8 +314,16 @@ private fun ReaderRoom(
                 onBook = { picker = Picker.BOOKS }, onChapter = { picker = Picker.CHAPTERS },
                 modifier = Modifier.offset(30.dp, winTop + winHeight + 14.dp).width(winWidth)
             )
-            Box(Modifier.padding(start = paneWidth).fillMaxSize()) {
-                Scripture(
+            // 올라간 본문은 상태 막대와 단추에 닿기 전에 벽 속으로 스러진다.
+            val fade = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = (top + 46.dp).toPx(), endY = (top + 72.dp).toPx()),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+            Box(Modifier.padding(start = paneWidth).fillMaxSize().then(if (low) Modifier else fade)) {
+                if (laidOut || !resuming) Scripture(
                     passages, list, layouts, mode, fontSize, accent, pickedIds, ::tap,
                     diglot = textWidth >= 560.dp,
                     padding = PaddingValues(start = 26.dp, end = 44.dp, top = top + 74.dp, bottom = under),
@@ -329,7 +353,7 @@ private fun ReaderRoom(
                 val length = 620.dp.toPx()
                 if (y + length > 0f) drawSpill(chapel, light, Offset((left + 14.dp).toPx(), y), (winWidth - 28.dp).toPx(), length, slant * .8f, (if (chapel.dark) .96f else .74f) * dawn.value)
             }
-            Scripture(
+            if (laidOut || !resuming) Scripture(
                 passages, list, layouts, mode, fontSize, accent, pickedIds, ::tap, diglot = false,
                 padding = PaddingValues(bottom = under), side = 24.dp, measure = 640.dp,
                 head = {
@@ -516,7 +540,7 @@ private fun ReaderBar(
     onBook: () -> Unit, onType: () -> Unit
 ) {
     Box(modifier.drawBehind {
-        if (solid > 0f) drawRect(Brush.verticalGradient(0f to chapel.stone.copy(alpha = .97f * solid), .72f to chapel.stone.copy(alpha = .93f * solid), 1f to chapel.stone.copy(alpha = 0f)))
+        if (solid > 0f) drawRect(Brush.verticalGradient(0f to chapel.stone.copy(alpha = solid), .78f to chapel.stone.copy(alpha = .97f * solid), 1f to chapel.stone.copy(alpha = 0f)))
     }.padding(top = topInset, start = startInset).height(66.dp)) {
         if (topInset > 0.dp || title.isNotEmpty()) {
             GlyphButton(Glyph.WINDOW, tr("reader_choose_book"), chapel, veil * (1f - solid), Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 2.dp).testTag("reader_open_gallery"), onBook)

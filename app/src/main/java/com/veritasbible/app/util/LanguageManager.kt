@@ -43,6 +43,7 @@ object LanguageManager {
             "backup_file_ready" to "File chosen · choose another",
             "backup_no_picker" to "No app can open files.",
             "vm_backup_saved" to "Backup saved to the file.",
+            "vm_backup_lost" to "The backup was not saved, so the file is empty. Please create it again.",
             "vm_backup_unreadable" to "This file could not be read.",
             // 창과 읽기
             "old_testament" to "Old Testament",
@@ -480,6 +481,7 @@ object LanguageManager {
             "backup_file_ready" to "파일을 골랐어요 · 다른 파일 고르기",
             "backup_no_picker" to "파일을 고를 수 있는 앱이 없어요.",
             "vm_backup_saved" to "백업을 파일로 저장했어요.",
+            "vm_backup_lost" to "백업을 저장하지 못해 파일이 비어 있어요. 백업을 다시 만들어 주세요.",
             "vm_backup_unreadable" to "이 파일은 읽을 수 없어요.",
             // 창과 읽기
             "old_testament" to "구약",

@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -64,7 +66,7 @@ fun NotesScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier, onNavi
     }
 
     Column(modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp)) {
+        Column(Modifier.padding(horizontal = 24.dp).widthIn(max = 720.dp).fillMaxWidth()) {
             Spacer(Modifier.height(14.dp))
             CarvedField(query, { query = it }, tr("notes_search_placeholder"), tr("common_clear"), "notes_search_input")
             Spacer(Modifier.height(18.dp))
@@ -76,14 +78,16 @@ fun NotesScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier, onNavi
         ) {
             if (side == "memo") {
                 if (memos.isEmpty()) item {
-                    Said(tr(if (word.isNotEmpty()) "notes_empty_filtered_title" else "notes_empty_title"), tr(if (word.isNotEmpty()) "notes_empty_filtered_desc" else "notes_empty_desc"), Modifier.widthIn(max = 720.dp).fillMaxWidth())
+                    if (word.isEmpty()) Unwritten(viewModel, tr("notes_empty_title"), tr("notes_empty_desc"), onNavigateToReader)
+                    else Said(tr("notes_empty_filtered_title"), tr("notes_empty_filtered_desc"), Modifier.widthIn(max = 720.dp).fillMaxWidth())
                 }
                 items(memos, key = { "m${it.id}" }) { note ->
                     Memo(note, ids[note.book] ?: 0, "${getBookTranslation(note.book, language, koToEn)} ${note.chapter}:${note.verse}", { open(note.book, note.chapter, note.verse) }) { deleting = note }
                 }
             } else {
                 if (litVerses.isEmpty()) item {
-                    Said(tr(if (word.isNotEmpty()) "notes_empty_filtered_title" else "lights_empty_title"), tr(if (word.isNotEmpty()) "notes_empty_filtered_desc" else "lights_empty_desc"), Modifier.widthIn(max = 720.dp).fillMaxWidth())
+                    if (word.isEmpty()) Unwritten(viewModel, tr("lights_empty_title"), tr("lights_empty_desc"), onNavigateToReader)
+                    else Said(tr("notes_empty_filtered_title"), tr("notes_empty_filtered_desc"), Modifier.widthIn(max = 720.dp).fillMaxWidth())
                 }
                 items(litVerses, key = { "v${it.id}" }) { verse -> LitVerse(verse, english) { open(verse.book, verse.chapter, verse.verse) } }
             }
@@ -101,6 +105,28 @@ fun NotesScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier, onNavi
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("common_cancel")) } }
         )
+    }
+}
+
+/** 아직 남긴 것이 없을 때: 읽던 책의 창을 세워 두고, 누르면 그 본문으로 간다. */
+@Composable
+private fun Unwritten(viewModel: BibleViewModel, title: String, body: String, onRead: () -> Unit) {
+    val book by viewModel.currentBook.collectAsState()
+    val catalog by viewModel.bookCatalog.collectAsState()
+    val entry = catalog.firstOrNull { it.ko == book }
+    val window = rememberWindows()[entry?.bookId ?: 0]
+    val glass by rememberGlass(entry?.bookId ?: 0, thumb = true)
+    val name = if (isEnglishUi()) entry?.en ?: book else book
+    Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (window != null) {
+            ChapelWindow(
+                glass, window, null, ::wholeCamera, inset = 6f,
+                modifier = Modifier.width(118.dp).aspectRatio(.62f).clickable(role = Role.Button, onClick = onRead)
+                    .semantics { contentDescription = name }.testTag("notes_open_reader")
+            )
+            Spacer(Modifier.width(24.dp))
+        }
+        Said(title, body, Modifier.weight(1f))
     }
 }
 
