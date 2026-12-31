@@ -1,317 +1,185 @@
 package com.veritasbible.app.study.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.veritasbible.app.data.BibleVerse
 import com.veritasbible.app.study.data.MarkType
-import com.veritasbible.app.util.LanguageManager
+import com.veritasbible.app.ui.chapel.LocalChapel
+import com.veritasbible.app.ui.screens.StoneButton
+import com.veritasbible.app.ui.tr
+
+/** 벽에서 한 겹 나온 큰 판. 고를 것이 많은 물음에 쓴다. 아래 단추 줄은 늘 보인다. */
+@Composable
+internal fun StoneSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, buttons: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier.padding(horizontal = 14.dp, vertical = 20.dp).widthIn(max = 620.dp).fillMaxWidth(), shape = RoundedCornerShape(4.dp), color = LocalChapel.current.raised) {
+            Column {
+                Text(title, Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp).semantics { heading() }, style = headline(21, LocalChapel.current.ink, 1.4f))
+                content()
+                Groove()
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), Arrangement.End, Alignment.CenterVertically
+                ) {
+                    TextButton(onDismiss, Modifier.padding(end = 8.dp)) { Text(tr("common_cancel")) }
+                    buttons()
+                }
+            }
+        }
+    }
 
 /**
- * 모바일 친화적 마킹 다이얼로그.
+ * 낱말을 골라 표시하기: 절 → 낱말(처음과 끝) → 종류 → 메모.
  *
- * 흐름:
- *   1) 절 선택 → 2) 단어 칩 탭(시작 + 끝) → 3) 마킹 타입 선택(핵심 5종 / 더보기 13종)
- *   → 4) 선택적으로 메모 입력 → 5) 저장
- *
- * 단어 단위 칩은 모바일에서 일관성 있게 작동하며, 시작 오프셋과 끝
- * 오프셋은 원본 절 텍스트 내 character index로 계산되어
- * [com.veritasbible.app.study.data.StudyMarkup] 에 저장된다.
+ * 고른 자리는 원본 절의 글자 번호로 [onSave] 에 넘긴다.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudyMarkupDialog(
-    appLanguage: String,
-    verses: List<BibleVerse>,
-    initialVerse: BibleVerse?,
+    verses: List<BibleVerse>, initialVerse: BibleVerse?,
     onSave: (verse: BibleVerse, startOffset: Int, endOffset: Int, selectedText: String, markType: String, memo: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selectedVerse by remember { mutableStateOf(initialVerse ?: verses.firstOrNull()) }
-    val verse = selectedVerse
+    var verseId by rememberSaveable { mutableStateOf((initialVerse ?: verses.firstOrNull())?.id) }
+    val verse = verses.firstOrNull { it.id == verseId }
     val tokens = remember(verse?.id) { tokenize(verse?.text.orEmpty()) }
-    var anchorIndex by remember(verse?.id) { mutableStateOf<Int?>(null) }
-    var extendIndex by remember(verse?.id) { mutableStateOf<Int?>(null) }
-    var pickedType by remember(verse?.id) { mutableStateOf<String?>(null) }
-    var showAdvanced by remember { mutableStateOf(false) }
-    var memo by remember(verse?.id) { mutableStateOf("") }
+    var anchor by rememberSaveable(verseId) { mutableStateOf<Int?>(null) }
+    var extend by rememberSaveable(verseId) { mutableStateOf<Int?>(null) }
+    var type by rememberSaveable { mutableStateOf<String?>(null) }
+    var memo by rememberSaveable { mutableStateOf("") }
+    val (start, end) = computeRange(tokens, anchor, extend)
+    val selected = if (verse != null && end > start && end <= verse.text.length) verse.text.substring(start, end) else ""
 
-    val (selStart, selEnd) = computeRange(tokens, anchorIndex, extendIndex)
-    val selectedText = if (verse != null && selStart in 0..selEnd && selEnd <= verse.text.length) {
-        verse.text.substring(selStart, selEnd)
-    } else ""
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    StoneSheet(
+        tr("study_markup_dialog_title"), onDismiss,
+        buttons = {
+            StoneButton(tr("common_save"), MaterialTheme.colorScheme.primary, true, Modifier.testTag("study_markup_save"), enabled = verse != null && type != null && selected.isNotEmpty()) {
+                val v = verse
+                val t = type
+                if (v != null && t != null) onSave(v, start, end, selected, t, memo.trim().ifBlank { null })
+            }
+        }
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.96f)
-                .heightIn(min = 320.dp, max = 640.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 4.dp
-        ) {
-            Column(modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = LanguageManager.getTranslation("study_markup_dialog_title", appLanguage),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // 1) 절 선택
-                Text(
-                    text = LanguageManager.getTranslation("study_markup_pick_verse", appLanguage),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(verses, key = { it.id }) { v ->
-                        val isSel = v.id == verse?.id
-                        FilterChip(
-                            selected = isSel,
-                            onClick = {
-                                selectedVerse = v
-                                anchorIndex = null
-                                extendIndex = null
-                            },
-                            label = { Text("${v.chapter}:${v.verse}", fontSize = 12.sp) },
-                            modifier = Modifier.testTag("markup_verse_chip_${v.id}")
-                        )
-                    }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
+            if (verse == null) {
+                Quiet(tr("study_passage_empty"), Modifier.padding(horizontal = 24.dp))
+                return@Column
+            }
+            SmallLabel(tr("study_markup_pick_verse"), Modifier.padding(start = 24.dp, end = 24.dp, bottom = 2.dp))
+            VerseStrip(verses, verse) { verseId = it.id }
+            SmallLabel(tr("study_markup_pick_words"), Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp))
+            Words(tokens, anchor, extend, type, Modifier.padding(horizontal = 19.dp)) { i ->
+                when {
+                    anchor == null -> { anchor = i; extend = i }
+                    anchor == i && extend == i -> { anchor = null; extend = null }
+                    else -> extend = i
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (verse == null) {
-                    Text(
-                        text = LanguageManager.getTranslation("study_passage_empty", appLanguage),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                } else {
-                    // 2) 단어 칩 선택
-                    Text(
-                        text = LanguageManager.getTranslation("study_markup_pick_words", appLanguage),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    WordChipFlow(
-                        tokens = tokens,
-                        anchorIndex = anchorIndex,
-                        extendIndex = extendIndex,
-                        onTokenClick = { index ->
-                            when {
-                                anchorIndex == null -> {
-                                    anchorIndex = index
-                                    extendIndex = index
-                                }
-                                anchorIndex == index && extendIndex == index -> {
-                                    anchorIndex = null
-                                    extendIndex = null
-                                }
-                                else -> extendIndex = index
-                            }
-                        }
-                    )
-                    if (selectedText.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "›  \"$selectedText\"",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // 3) 마킹 타입
-                    Text(
-                        text = LanguageManager.getTranslation("study_markup_pick_type", appLanguage),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    MarkTypeRow(
-                        types = MarkType.ESSENTIAL,
-                        pickedType = pickedType,
-                        appLanguage = appLanguage,
-                        onClick = { pickedType = it }
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    TextButton(onClick = { showAdvanced = !showAdvanced }) {
-                        Icon(
-                            imageVector = if (showAdvanced) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(LanguageManager.getTranslation("study_markup_advanced_toggle", appLanguage))
-                    }
-                    if (showAdvanced) {
-                        MarkTypeRow(
-                            types = MarkType.ADVANCED,
-                            pickedType = pickedType,
-                            appLanguage = appLanguage,
-                            onClick = { pickedType = it }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // 4) 메모
-                    OutlinedTextField(
-                        value = memo,
-                        onValueChange = { memo = it },
-                        label = { Text(LanguageManager.getTranslation("study_markup_memo_label", appLanguage)) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("study_markup_memo"),
-                        minLines = 1,
-                        maxLines = 3
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(LanguageManager.getTranslation("common_cancel", appLanguage))
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    val canSave = verse != null && pickedType != null && selectedText.isNotEmpty()
-                    Button(
-                        onClick = {
-                            val v = verse ?: return@Button
-                            val t = pickedType ?: return@Button
-                            onSave(v, selStart, selEnd, selectedText, t, memo.trim().ifBlank { null })
-                        },
-                        enabled = canSave,
-                        modifier = Modifier.testTag("study_markup_save")
-                    ) {
-                        Text(LanguageManager.getTranslation("common_save", appLanguage))
-                    }
-                }
+            }
+            Column(Modifier.padding(horizontal = 24.dp)) {
+                SmallLabel(tr("study_markup_pick_type"), Modifier.padding(top = 16.dp, bottom = 4.dp))
+                MarkTypePicker(type, "study_markup_type") { type = it }
+                Spacer(Modifier.height(12.dp))
+                CarvedArea(tr("study_markup_memo_label"), memo, { memo = it }, tag = "study_markup_memo", lines = 2)
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** 절을 고르는 줄. 고른 절의 번호에 빛이 든다. */
 @Composable
-private fun MarkTypeRow(
-    types: List<String>,
-    pickedType: String?,
-    appLanguage: String,
-    onClick: (String) -> Unit
-) {
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        types.forEach { type ->
-            val color = MarkupTheme.colorFor(type)
-            FilterChip(
-                selected = pickedType == type,
-                onClick = { onClick(type) },
-                label = {
-                    Text(
-                        text = LanguageManager.getTranslation("mark_type_$type", appLanguage),
-                        fontSize = 12.sp,
-                        color = if (pickedType == type) Color.White else MaterialTheme.colorScheme.onSurface
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = color,
-                    selectedLabelColor = Color.White
-                ),
-                modifier = Modifier.testTag("study_markup_type_$type")
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WordChipFlow(
-    tokens: List<Token>,
-    anchorIndex: Int?,
-    extendIndex: Int?,
-    onTokenClick: (Int) -> Unit
-) {
-    val (selStart, selEnd) = computeRangeIndices(anchorIndex, extendIndex)
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        tokens.forEachIndexed { index, token ->
-            val isSelected = index in selStart..selEnd && selStart >= 0
-            val bg = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-            val border = if (isSelected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+private fun VerseStrip(verses: List<BibleVerse>, picked: BibleVerse, onPick: (BibleVerse) -> Unit) {
+    val chapel = LocalChapel.current
+    val light = MaterialTheme.colorScheme.primary
+    val several = remember(verses) { verses.map { it.chapter }.distinct().size > 1 }
+    val list = rememberLazyListState((verses.indexOf(picked) - 2).coerceAtLeast(0))
+    LazyRow(state = list, contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        itemsIndexed(verses, key = { _, v -> v.id }) { _, v ->
+            val on = v.id == picked.id
             Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(bg)
-                    .border(1.dp, border, RoundedCornerShape(6.dp))
-                    .clickable { onTokenClick(index) }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .testTag("markup_word_chip_$index")
-            ) {
-                Text(
-                    text = token.text,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
+                Modifier.defaultMinSize(48.dp, 48.dp).selectable(on, role = Role.RadioButton) { onPick(v) }.testTag("markup_verse_chip_${v.id}")
+                    .drawBehind { if (on) drawLight(chapel, light, Rect(Offset(3.dp.toPx(), 7.dp.toPx()), Offset(size.width - 3.dp.toPx(), size.height - 7.dp.toPx()))) }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) { Text(if (several) "${v.chapter}:${v.verse}" else "${v.verse}", style = serif(17, if (on) chapel.ink else chapel.soft, bold = on, line = 1.3f)) }
         }
+    }
+}
+
+/** 절을 낱말로 풀어 놓은 것. 고른 말에는 고른 종류의 빛이 이어서 비친다. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Words(tokens: List<Token>, anchor: Int?, extend: Int?, type: String?, modifier: Modifier, onTap: (Int) -> Unit) {
+    val chapel = LocalChapel.current
+    val light by animateColorAsState(if (type == null) MaterialTheme.colorScheme.primary else markLight(type), tween(260), label = "word")
+    val range = if (anchor == null || extend == null) IntRange.EMPTY else minOf(anchor, extend)..maxOf(anchor, extend)
+    FlowRow(modifier.fillMaxWidth()) {
+        tokens.forEachIndexed { i, token ->
+            val on = i in range
+            Box(
+                Modifier.defaultMinSize(48.dp, 48.dp).toggleable(on, role = Role.Checkbox) { onTap(i) }.testTag("markup_word_chip_$i")
+                    .drawBehind {
+                        val y = size.height - 10.dp.toPx()
+                        if (on) {
+                            // 이웃한 말까지 골랐으면 빛이 끊기지 않는다.
+                            val from = if (i > range.first) 0f else 2.dp.toPx()
+                            val to = if (i < range.last) size.width else size.width - 2.dp.toPx()
+                            drawLight(chapel, light, Rect(from, 9.dp.toPx(), to, y))
+                        } else drawLine(chapel.ink.copy(alpha = .22f), Offset(5.dp.toPx(), y), Offset(size.width - 5.dp.toPx(), y), 1.dp.toPx())
+                    }.padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center
+            ) { Text(token.text, style = serif(18, chapel.ink, line = 1.4f)) }
+        }
+    }
+}
+
+/** 표시의 종류 고르기. 처음에는 자주 쓰는 다섯만, 펼치면 열여덟 가지가 모두 보인다. */
+@Composable
+internal fun MarkTypePicker(picked: String?, tag: String, all: Boolean = false, onPick: (String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(all || picked in MarkType.ADVANCED) }
+    @Composable
+    fun Types(types: List<String>) = ChipFlow {
+        types.forEach { t -> GlassChip(tr("mark_type_$t"), markLight(t), picked == t, { onPick(t) }, Modifier.testTag("${tag}_$t")) }
+    }
+    Column(if (all) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
+        Types(MarkType.ESSENTIAL)
+        AnimatedVisibility(open) { Types(MarkType.ADVANCED) }
+        if (!all) TextButton({ open = !open }) { Text(tr(if (open) "study_markup_types_fewer" else "study_markup_advanced_toggle")) }
     }
 }
 
 internal data class Token(val text: String, val start: Int, val end: Int)
 
+/** 빈칸으로 나눈 낱말과 원본에서의 글자 번호. */
 internal fun tokenize(text: String): List<Token> {
-    if (text.isEmpty()) return emptyList()
     val list = mutableListOf<Token>()
     var i = 0
     while (i < text.length) {
-        // skip whitespace
         while (i < text.length && text[i].isWhitespace()) i++
         if (i >= text.length) break
         val start = i
@@ -321,14 +189,10 @@ internal fun tokenize(text: String): List<Token> {
     return list
 }
 
+/** 고른 두 낱말 사이의 글자 범위. 어느 쪽을 먼저 골랐든 앞에서 뒤로 잡는다. */
 internal fun computeRange(tokens: List<Token>, anchorIndex: Int?, extendIndex: Int?): Pair<Int, Int> {
     if (anchorIndex == null || extendIndex == null || tokens.isEmpty()) return 0 to 0
     val lo = minOf(anchorIndex, extendIndex).coerceIn(0, tokens.lastIndex)
     val hi = maxOf(anchorIndex, extendIndex).coerceIn(0, tokens.lastIndex)
     return tokens[lo].start to tokens[hi].end
-}
-
-private fun computeRangeIndices(anchorIndex: Int?, extendIndex: Int?): Pair<Int, Int> {
-    if (anchorIndex == null || extendIndex == null) return -1 to -1
-    return minOf(anchorIndex, extendIndex) to maxOf(anchorIndex, extendIndex)
 }

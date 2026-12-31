@@ -1,6 +1,8 @@
 package com.veritasbible.app.study.ui
 
 import android.app.Application
+import android.content.Context
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -24,16 +26,21 @@ import com.veritasbible.app.study.data.StudyThemeCheck
 import com.veritasbible.app.study.repository.StudyRepository
 import com.veritasbible.app.study.report.StudyMarkdownExporter
 import com.veritasbible.app.study.report.StudyReportSnapshot
-import kotlinx.coroutines.flow.first
+import com.veritasbible.app.util.LanguageManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * 연구 모듈 ViewModel.
@@ -43,6 +50,7 @@ import kotlinx.coroutines.launch
  */
 class StudyViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val prefs = application.getSharedPreferences("veritas_bible_prefs", Context.MODE_PRIVATE)
     private val db = AppDatabase.getDatabase(application)
     private val bibleDao = db.bibleDao()
     private val repository: StudyRepository = StudyRepository(
@@ -61,6 +69,12 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
 
     val sessions: StateFlow<List<StudySession>> = repository.observeSessions()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** 연구마다 글이 적힌 단계. 목록에서 아홉 창에 불을 켤 때 쓴다. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal val writtenSteps: StateFlow<Map<String, Set<StudyStep>>> = repository.observeSessions()
+        .mapLatest { list -> list.associate { it.id to stepsOf(it) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     private val _selectedSessionId = MutableStateFlow<String?>(null)
     val selectedSessionId: StateFlow<String?> = _selectedSessionId.asStateFlow()
@@ -157,6 +171,30 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         _message.value = null
     }
 
+    /** 화면 언어로 알린다. */
+    private fun say(key: String) {
+        _message.value = LanguageManager.getTranslation(key, prefs.getString("app_language", "SYSTEM") ?: "SYSTEM")
+    }
+
+    /**
+     * 저장소 일을 하나 한다. 실패하면 [failedKey] 로 짧게 알리고 원인은 기록에 남긴다.
+     *
+     * 연구 한 줄을 읽어 고쳐 쓰는 일이 겹치면 먼저 쓴 글이 지워지므로 부른 차례대로 하나씩 한다.
+     */
+    private val turn = Mutex()
+    private fun work(failedKey: String, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                turn.withLock { block() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, failedKey, e)
+                say(failedKey)
+            }
+        }
+    }
+
     fun selectSession(id: String?) {
         _selectedSessionId.value = id
     }
@@ -172,23 +210,19 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         endVerse: Int,
         onCreated: (String) -> Unit = {}
     ) {
-        viewModelScope.launch {
-            try {
-                val session = repository.createSession(
-                    title = title,
-                    book = book,
-                    bookEn = bookEn,
-                    bookId = bookId,
-                    startChapter = startChapter,
-                    startVerse = startVerse,
-                    endChapter = endChapter,
-                    endVerse = endVerse
-                )
-                _message.value = "연구 세션을 만들었습니다."
-                onCreated(session.id)
-            } catch (e: Exception) {
-                _message.value = "연구 세션 생성에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_create_failed") {
+            val session = repository.createSession(
+                title = title,
+                book = book,
+                bookEn = bookEn,
+                bookId = bookId,
+                startChapter = startChapter,
+                startVerse = startVerse,
+                endChapter = endChapter,
+                endVerse = endVerse
+            )
+            say("study_msg_created")
+            onCreated(session.id)
         }
     }
 
@@ -199,42 +233,30 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         mainPropositionMemo: String? = null,
         currentStage: String? = null
     ) {
-        viewModelScope.launch {
-            try {
-                repository.updateSessionMeta(
-                    sessionId = sessionId,
-                    title = title,
-                    mainTheme = mainTheme,
-                    mainPropositionMemo = mainPropositionMemo,
-                    currentStage = currentStage
-                )
-            } catch (e: Exception) {
-                _message.value = "저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.updateSessionMeta(
+                sessionId = sessionId,
+                title = title,
+                mainTheme = mainTheme,
+                mainPropositionMemo = mainPropositionMemo,
+                currentStage = currentStage
+            )
         }
     }
 
     fun deleteSession(sessionId: String, onDeleted: () -> Unit = {}) {
-        viewModelScope.launch {
-            try {
-                repository.deleteSession(sessionId)
-                if (_selectedSessionId.value == sessionId) _selectedSessionId.value = null
-                _message.value = "연구 세션을 삭제했습니다."
-                onDeleted()
-            } catch (e: Exception) {
-                _message.value = "삭제에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_delete_failed") {
+            repository.deleteSession(sessionId)
+            if (_selectedSessionId.value == sessionId) _selectedSessionId.value = null
+            say("study_msg_deleted")
+            onDeleted()
         }
     }
 
     fun addObservation(sessionId: String, answer: String, question: String = "") {
         if (answer.isBlank()) return
-        viewModelScope.launch {
-            try {
-                repository.addObservation(sessionId, answer.trim(), question)
-            } catch (e: Exception) {
-                _message.value = "관찰 노트 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.addObservation(sessionId, answer.trim(), question)
         }
     }
 
@@ -244,32 +266,20 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         questionText: String,
         answer: String
     ) {
-        viewModelScope.launch {
-            try {
-                repository.upsertObservationTemplate(sessionId, questionKey, questionText, answer.trim())
-            } catch (e: Exception) {
-                _message.value = "관찰 답안 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.upsertObservationTemplate(sessionId, questionKey, questionText, answer.trim())
         }
     }
 
     fun updateObservation(observation: StudyObservation) {
-        viewModelScope.launch {
-            try {
-                repository.updateObservation(observation)
-            } catch (e: Exception) {
-                _message.value = "관찰 노트 수정에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.updateObservation(observation)
         }
     }
 
     fun deleteObservation(observation: StudyObservation) {
-        viewModelScope.launch {
-            try {
-                repository.deleteObservation(observation)
-            } catch (e: Exception) {
-                _message.value = "관찰 노트 삭제에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_delete_failed") {
+            repository.deleteObservation(observation)
         }
     }
 
@@ -283,40 +293,28 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         summary: String? = null
     ) {
         if (title.isBlank()) return
-        viewModelScope.launch {
-            try {
-                repository.addDivision(
-                    sessionId = sessionId,
-                    title = title.trim(),
-                    startChapter = startChapter,
-                    startVerse = startVerse,
-                    endChapter = endChapter,
-                    endVerse = endVerse,
-                    summary = summary?.takeIf { it.isNotBlank() }
-                )
-            } catch (e: Exception) {
-                _message.value = "단락 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.addDivision(
+                sessionId = sessionId,
+                title = title.trim(),
+                startChapter = startChapter,
+                startVerse = startVerse,
+                endChapter = endChapter,
+                endVerse = endVerse,
+                summary = summary?.takeIf { it.isNotBlank() }
+            )
         }
     }
 
     fun updateDivision(division: StudyDivision) {
-        viewModelScope.launch {
-            try {
-                repository.updateDivision(division)
-            } catch (e: Exception) {
-                _message.value = "단락 수정에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.updateDivision(division)
         }
     }
 
     fun deleteDivision(division: StudyDivision) {
-        viewModelScope.launch {
-            try {
-                repository.deleteDivision(division.id, division.sessionId)
-            } catch (e: Exception) {
-                _message.value = "단락 삭제에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_delete_failed") {
+            repository.deleteDivision(division.id, division.sessionId)
         }
     }
 
@@ -329,31 +327,23 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         dueDate: String? = null,
         practiced: Boolean? = null
     ) {
-        viewModelScope.launch {
-            try {
-                repository.saveApplication(
-                    sessionId = sessionId,
-                    truth = truth.trim(),
-                    mirror = mirror.trim(),
-                    adjustment = adjustment.trim(),
-                    actionPlan = actionPlan.trim(),
-                    dueDate = dueDate?.takeIf { it.isNotBlank() },
-                    practiced = practiced
-                )
-                _message.value = "적용 노트를 저장했습니다."
-            } catch (e: Exception) {
-                _message.value = "적용 노트 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.saveApplication(
+                sessionId = sessionId,
+                truth = truth.trim(),
+                mirror = mirror.trim(),
+                adjustment = adjustment.trim(),
+                actionPlan = actionPlan.trim(),
+                dueDate = dueDate?.takeIf { it.isNotBlank() },
+                practiced = practiced
+            )
+            say("study_msg_application_saved")
         }
     }
 
     fun toggleApplicationPracticed(sessionId: String) {
-        viewModelScope.launch {
-            try {
-                repository.toggleApplicationPracticed(sessionId)
-            } catch (e: Exception) {
-                _message.value = "실천 상태 변경에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.toggleApplicationPracticed(sessionId)
         }
     }
 
@@ -369,56 +359,40 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         memo: String? = null
     ) {
         if (selectedText.isBlank() || startOffset >= endOffset) {
-            _message.value = "마킹할 텍스트가 비어 있습니다."
+            say("study_msg_markup_empty")
             return
         }
-        viewModelScope.launch {
-            try {
-                repository.addMarkup(
-                    sessionId = sessionId,
-                    verseId = verse.id,
-                    book = verse.book,
-                    chapter = verse.chapter,
-                    verse = verse.verse,
-                    startOffset = startOffset,
-                    endOffset = endOffset,
-                    selectedText = selectedText,
-                    markType = markType,
-                    memo = memo
-                )
-            } catch (e: Exception) {
-                _message.value = "마킹 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.addMarkup(
+                sessionId = sessionId,
+                verseId = verse.id,
+                book = verse.book,
+                chapter = verse.chapter,
+                verse = verse.verse,
+                startOffset = startOffset,
+                endOffset = endOffset,
+                selectedText = selectedText,
+                markType = markType,
+                memo = memo
+            )
         }
     }
 
     fun updateMarkupMemo(markupId: String, memo: String?) {
-        viewModelScope.launch {
-            try {
-                repository.updateMarkupMemo(markupId, memo)
-            } catch (e: Exception) {
-                _message.value = "마킹 메모 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.updateMarkupMemo(markupId, memo)
         }
     }
 
     fun updateMarkupType(markupId: String, newType: String) {
-        viewModelScope.launch {
-            try {
-                repository.updateMarkupType(markupId, newType)
-            } catch (e: Exception) {
-                _message.value = "마킹 타입 변경에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.updateMarkupType(markupId, newType)
         }
     }
 
     fun deleteMarkup(markup: StudyMarkup) {
-        viewModelScope.launch {
-            try {
-                repository.deleteMarkup(markup.id, markup.sessionId)
-            } catch (e: Exception) {
-                _message.value = "마킹 삭제에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_delete_failed") {
+            repository.deleteMarkup(markup.id, markup.sessionId)
         }
     }
 
@@ -435,25 +409,21 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         markType: String,
         existingMarkupId: String?
     ) {
-        viewModelScope.launch {
-            try {
-                if (existingMarkupId != null) {
-                    repository.deleteMarkup(existingMarkupId, sessionId)
-                } else if (selectedText.isNotBlank() && endOffset > startOffset) {
-                    repository.addMarkup(
-                        sessionId = sessionId,
-                        verseId = verse.id,
-                        book = verse.book,
-                        chapter = verse.chapter,
-                        verse = verse.verse,
-                        startOffset = startOffset,
-                        endOffset = endOffset,
-                        selectedText = selectedText,
-                        markType = markType
-                    )
-                }
-            } catch (e: Exception) {
-                _message.value = "마킹 처리에 실패했습니다: ${e.localizedMessage}"
+        work("study_msg_save_failed") {
+            if (existingMarkupId != null) {
+                repository.deleteMarkup(existingMarkupId, sessionId)
+            } else if (selectedText.isNotBlank() && endOffset > startOffset) {
+                repository.addMarkup(
+                    sessionId = sessionId,
+                    verseId = verse.id,
+                    book = verse.book,
+                    chapter = verse.chapter,
+                    verse = verse.verse,
+                    startOffset = startOffset,
+                    endOffset = endOffset,
+                    selectedText = selectedText,
+                    markType = markType
+                )
             }
         }
     }
@@ -477,40 +447,36 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         toText: String,
         toExistingId: String?
     ) {
-        viewModelScope.launch {
-            try {
-                val (fromType, toType) = LinkType.defaultMarkTypes(linkType)
-                val fromId = fromExistingId ?: repository.addMarkup(
-                    sessionId = sessionId,
-                    verseId = fromVerse.id,
-                    book = fromVerse.book,
-                    chapter = fromVerse.chapter,
-                    verse = fromVerse.verse,
-                    startOffset = fromStart,
-                    endOffset = fromEnd,
-                    selectedText = fromText,
-                    markType = fromType
-                ).id
-                val toId = toExistingId ?: repository.addMarkup(
-                    sessionId = sessionId,
-                    verseId = toVerse.id,
-                    book = toVerse.book,
-                    chapter = toVerse.chapter,
-                    verse = toVerse.verse,
-                    startOffset = toStart,
-                    endOffset = toEnd,
-                    selectedText = toText,
-                    markType = toType
-                ).id
-                if (fromId == toId) {
-                    _message.value = "같은 단어끼리는 연결할 수 없습니다."
-                    return@launch
-                }
-                val ok = repository.addMarkupLink(sessionId, fromId, toId, linkType)
-                if (!ok) _message.value = "이미 같은 연결이 존재합니다."
-            } catch (e: Exception) {
-                _message.value = "연결에 실패했습니다: ${e.localizedMessage}"
+        work("study_msg_link_failed") {
+            val (fromType, toType) = LinkType.defaultMarkTypes(linkType)
+            val fromId = fromExistingId ?: repository.addMarkup(
+                sessionId = sessionId,
+                verseId = fromVerse.id,
+                book = fromVerse.book,
+                chapter = fromVerse.chapter,
+                verse = fromVerse.verse,
+                startOffset = fromStart,
+                endOffset = fromEnd,
+                selectedText = fromText,
+                markType = fromType
+            ).id
+            val toId = toExistingId ?: repository.addMarkup(
+                sessionId = sessionId,
+                verseId = toVerse.id,
+                book = toVerse.book,
+                chapter = toVerse.chapter,
+                verse = toVerse.verse,
+                startOffset = toStart,
+                endOffset = toEnd,
+                selectedText = toText,
+                markType = toType
+            ).id
+            if (fromId == toId) {
+                say("study_msg_link_same")
+                return@work
             }
+            val ok = repository.addMarkupLink(sessionId, fromId, toId, linkType)
+            if (!ok) say("study_msg_link_exists")
         }
     }
 
@@ -523,25 +489,15 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         linkType: String,
         memo: String? = null
     ) {
-        viewModelScope.launch {
-            try {
-                val ok = repository.addMarkupLink(sessionId, fromMarkupId, toMarkupId, linkType, memo)
-                if (!ok) {
-                    _message.value = "이미 같은 연결이 존재합니다."
-                }
-            } catch (e: Exception) {
-                _message.value = "연결 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_link_failed") {
+            val ok = repository.addMarkupLink(sessionId, fromMarkupId, toMarkupId, linkType, memo)
+            if (!ok) say("study_msg_link_exists")
         }
     }
 
     fun deleteMarkupLink(link: StudyMarkupLink) {
-        viewModelScope.launch {
-            try {
-                repository.deleteMarkupLink(link.id, link.sessionId)
-            } catch (e: Exception) {
-                _message.value = "연결 삭제에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_delete_failed") {
+            repository.deleteMarkupLink(link.id, link.sessionId)
         }
     }
 
@@ -554,25 +510,15 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         tag: String,
         memo: String? = null
     ) {
-        viewModelScope.launch {
-            try {
-                val ok = repository.addCharacterTag(sessionId, targetType, targetId, tag, memo)
-                if (!ok) {
-                    _message.value = "이미 같은 성격 태그가 있습니다."
-                }
-            } catch (e: Exception) {
-                _message.value = "성격 태그 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            val ok = repository.addCharacterTag(sessionId, targetType, targetId, tag, memo)
+            if (!ok) say("study_msg_tag_exists")
         }
     }
 
     fun deleteCharacterTag(tag: StudyCharacterTag) {
-        viewModelScope.launch {
-            try {
-                repository.deleteCharacterTag(tag.id, tag.sessionId)
-            } catch (e: Exception) {
-                _message.value = "성격 태그 삭제에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_delete_failed") {
+            repository.deleteCharacterTag(tag.id, tag.sessionId)
         }
     }
 
@@ -591,56 +537,40 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         val anyText = listOf(keyword, plainMeaning, contextualMeaning, evidence, crossRefs, conclusion)
             .any { it.isNotBlank() }
         if (!anyText) {
-            _message.value = "해석 노트에 최소 한 항목은 입력해 주세요."
+            say("study_msg_interpretation_empty")
             return
         }
-        viewModelScope.launch {
-            try {
-                repository.addInterpretation(
-                    sessionId = sessionId,
-                    keyword = keyword.trim(),
-                    plainMeaning = plainMeaning.trim(),
-                    contextualMeaning = contextualMeaning.trim(),
-                    evidence = evidence.trim(),
-                    crossRefs = crossRefs.trim(),
-                    conclusion = conclusion.trim(),
-                    linkedMarkupId = linkedMarkupId
-                )
-            } catch (e: Exception) {
-                _message.value = "해석 노트 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.addInterpretation(
+                sessionId = sessionId,
+                keyword = keyword.trim(),
+                plainMeaning = plainMeaning.trim(),
+                contextualMeaning = contextualMeaning.trim(),
+                evidence = evidence.trim(),
+                crossRefs = crossRefs.trim(),
+                conclusion = conclusion.trim(),
+                linkedMarkupId = linkedMarkupId
+            )
         }
     }
 
     fun updateInterpretation(note: StudyInterpretation) {
-        viewModelScope.launch {
-            try {
-                repository.updateInterpretation(note)
-            } catch (e: Exception) {
-                _message.value = "해석 노트 수정에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.updateInterpretation(note)
         }
     }
 
     fun deleteInterpretation(note: StudyInterpretation) {
-        viewModelScope.launch {
-            try {
-                repository.deleteInterpretation(note.id, note.sessionId)
-            } catch (e: Exception) {
-                _message.value = "해석 노트 삭제에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_delete_failed") {
+            repository.deleteInterpretation(note.id, note.sessionId)
         }
     }
 
     // ---------------- Theme verification ----------------
 
     fun saveThemeCheck(sessionId: String, checkKey: String, isChecked: Boolean, note: String) {
-        viewModelScope.launch {
-            try {
-                repository.upsertThemeCheck(sessionId, checkKey, isChecked, note.trim())
-            } catch (e: Exception) {
-                _message.value = "검증 결과 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.upsertThemeCheck(sessionId, checkKey, isChecked, note.trim())
         }
     }
 
@@ -655,42 +585,30 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         linkedDivisionIds: String? = null
     ) {
         if (sentence.isBlank()) {
-            _message.value = "명제 문장을 입력해 주세요."
+            say("study_msg_proposition_empty")
             return
         }
-        viewModelScope.launch {
-            try {
-                repository.addProposition(
-                    sessionId = sessionId,
-                    sentence = sentence.trim(),
-                    supportingRefs = supportingRefs.trim(),
-                    reviewStatus = reviewStatus,
-                    linkedMarkupIds = linkedMarkupIds,
-                    linkedDivisionIds = linkedDivisionIds
-                )
-            } catch (e: Exception) {
-                _message.value = "명제 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.addProposition(
+                sessionId = sessionId,
+                sentence = sentence.trim(),
+                supportingRefs = supportingRefs.trim(),
+                reviewStatus = reviewStatus,
+                linkedMarkupIds = linkedMarkupIds,
+                linkedDivisionIds = linkedDivisionIds
+            )
         }
     }
 
     fun updateProposition(proposition: StudyProposition) {
-        viewModelScope.launch {
-            try {
-                repository.updateProposition(proposition)
-            } catch (e: Exception) {
-                _message.value = "명제 수정에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.updateProposition(proposition)
         }
     }
 
     fun deleteProposition(proposition: StudyProposition) {
-        viewModelScope.launch {
-            try {
-                repository.deleteProposition(proposition.id, proposition.sessionId)
-            } catch (e: Exception) {
-                _message.value = "명제 삭제에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_delete_failed") {
+            repository.deleteProposition(proposition.id, proposition.sessionId)
         }
     }
 
@@ -706,43 +624,31 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         linkedDivisionId: String? = null
     ) {
         if (title.isBlank()) {
-            _message.value = "개요 제목을 입력해 주세요."
+            say("study_msg_outline_empty")
             return
         }
-        viewModelScope.launch {
-            try {
-                repository.addOutlineNode(
-                    sessionId = sessionId,
-                    title = title.trim(),
-                    level = level,
-                    parentId = parentId,
-                    verseRange = verseRange?.takeIf { it.isNotBlank() },
-                    summary = summary?.takeIf { it.isNotBlank() },
-                    linkedDivisionId = linkedDivisionId
-                )
-            } catch (e: Exception) {
-                _message.value = "개요 노드 저장에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.addOutlineNode(
+                sessionId = sessionId,
+                title = title.trim(),
+                level = level,
+                parentId = parentId,
+                verseRange = verseRange?.takeIf { it.isNotBlank() },
+                summary = summary?.takeIf { it.isNotBlank() },
+                linkedDivisionId = linkedDivisionId
+            )
         }
     }
 
     fun updateOutlineNode(node: StudyOutlineNode) {
-        viewModelScope.launch {
-            try {
-                repository.updateOutlineNode(node)
-            } catch (e: Exception) {
-                _message.value = "개요 노드 수정에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_save_failed") {
+            repository.updateOutlineNode(node)
         }
     }
 
     fun deleteOutlineNode(node: StudyOutlineNode) {
-        viewModelScope.launch {
-            try {
-                repository.deleteOutlineNode(node)
-            } catch (e: Exception) {
-                _message.value = "개요 노드 삭제에 실패했습니다: ${e.localizedMessage}"
-            }
+        work("study_msg_delete_failed") {
+            repository.deleteOutlineNode(node)
         }
     }
 
@@ -756,57 +662,60 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
      * 현재 선택된 세션의 모든 데이터를 [StudyReportSnapshot] 으로 모으고
      * Markdown 으로 직렬화한다. 외부 IO(파일/공유)는 호출자(UI)가 담당한다.
      *
-     * 라벨은 사용자 언어(`appLanguage`)에 맞춰 한·영을 선택한다.
+     * 문구는 화면 언어([appLanguage])를 따른다.
      */
     fun buildMarkdownReport(appLanguage: String, onReady: (StudySession, String) -> Unit) {
         val sessionId = _selectedSessionId.value ?: run {
-            _message.value = "내보낼 연구 세션이 선택되지 않았습니다."
+            say("study_msg_report_none")
             return
         }
-        viewModelScope.launch {
-            try {
-                val session = repository.observeSession(sessionId).first()
-                    ?: throw IllegalStateException("session not found")
-                val observations = repository.observeObservations(sessionId).first()
-                val markups = repository.observeMarkups(sessionId).first()
-                val links = repository.observeMarkupLinks(sessionId).first()
-                val divisions = repository.observeDivisions(sessionId).first()
-                val tags = repository.observeCharacterTags(sessionId).first()
-                val interpretations = repository.observeInterpretations(sessionId).first()
-                val themeChecks = repository.observeThemeChecks(sessionId).first()
-                val propositions = repository.observePropositions(sessionId).first()
-                val outline = repository.observeOutlineNodes(sessionId).first()
-                val applicationNote = repository.observeApplication(sessionId).first()
-                val verses = loadVersesForSession(session)
+        work("study_msg_report_failed") {
+            val session = repository.observeSession(sessionId).first()
+                ?: throw IllegalStateException("session not found")
+            val observations = repository.observeObservations(sessionId).first()
+            val markups = repository.observeMarkups(sessionId).first()
+            val links = repository.observeMarkupLinks(sessionId).first()
+            val divisions = repository.observeDivisions(sessionId).first()
+            val tags = repository.observeCharacterTags(sessionId).first()
+            val interpretations = repository.observeInterpretations(sessionId).first()
+            val themeChecks = repository.observeThemeChecks(sessionId).first()
+            val propositions = repository.observePropositions(sessionId).first()
+            val outline = repository.observeOutlineNodes(sessionId).first()
+            val applicationNote = repository.observeApplication(sessionId).first()
+            val verses = loadVersesForSession(session)
 
-                val tagsByDivision = tags
-                    .filter { it.targetType == CharacterTagTarget.DIVISION }
-                    .groupBy { it.targetId }
+            val tagsByDivision = tags
+                .filter { it.targetType == CharacterTagTarget.DIVISION }
+                .groupBy { it.targetId }
 
-                val snapshot = StudyReportSnapshot(
-                    session = session,
-                    verses = verses,
-                    observations = observations,
-                    markups = markups,
-                    markupLinks = links,
-                    divisions = divisions,
-                    characterTagsByDivision = tagsByDivision,
-                    allCharacterTags = tags,
-                    interpretations = interpretations,
-                    themeChecks = themeChecks,
-                    propositions = propositions,
-                    outline = outline,
-                    application = applicationNote
-                )
+            val snapshot = StudyReportSnapshot(
+                session = session,
+                verses = verses,
+                observations = observations,
+                markups = markups,
+                markupLinks = links,
+                divisions = divisions,
+                characterTagsByDivision = tagsByDivision,
+                allCharacterTags = tags,
+                interpretations = interpretations,
+                themeChecks = themeChecks,
+                propositions = propositions,
+                outline = outline,
+                application = applicationNote
+            )
 
-                val exporter = StudyMarkdownExporter(StudyMarkdownExporter.Labels.forLanguage(appLanguage))
-                val markdown = exporter.export(snapshot)
-                onReady(session, markdown)
-            } catch (e: Exception) {
-                _message.value = "리포트 생성에 실패했습니다: ${e.localizedMessage}"
-            }
+            val exporter = StudyMarkdownExporter(StudyMarkdownExporter.Labels.forLanguage(appLanguage))
+            val markdown = exporter.export(snapshot)
+            onReady(session, markdown)
         }
     }
+
+    private suspend fun stepsOf(session: StudySession): Set<StudyStep> = writtenSteps(
+        session, repository.observeObservations(session.id).first(), repository.observeMarkups(session.id).first(),
+        repository.observeDivisions(session.id).first(), repository.observeInterpretations(session.id).first(),
+        repository.observeThemeChecks(session.id).first(), repository.observePropositions(session.id).first(),
+        repository.observeOutlineNodes(session.id).first(), repository.observeApplication(session.id).first()
+    )
 
     private suspend fun loadVersesForSession(session: StudySession): List<BibleVerse> {
         val collected = mutableListOf<BibleVerse>()
@@ -823,6 +732,8 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
+        private const val TAG = "StudyViewModel"
+
         val Factory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: androidx.lifecycle.viewmodel.CreationExtras): T {

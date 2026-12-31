@@ -1,0 +1,212 @@
+package com.veritasbible.app.study
+
+import android.content.Context
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.veritasbible.app.MainActivity
+import com.veritasbible.app.data.AppDatabase
+import com.veritasbible.app.study.data.LinkType
+import com.veritasbible.app.study.data.MarkType
+import com.veritasbible.app.study.data.StudyMarkup
+import com.veritasbible.app.study.ui.StudyStep
+import com.veritasbible.app.util.LanguageManager
+import java.lang.reflect.Modifier
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** 앱을 통째로 띄워 연구 목록에서 아홉 단계까지 걸어 본다. `-Proborazzi.test.record=true` 면 화면을 build/shots 에 남긴다. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "ko-w360dp-h720dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class StudyScreensTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val prefs = context.getSharedPreferences("veritas_bible_prefs", Context.MODE_PRIVATE)
+    private val db get() = AppDatabase.getDatabase(context)
+
+    /** 앞 시험이 남긴 DB 와 ViewModel 공장을 잊는다. 까닭은 ScreensTest 의 같은 이름에 적었다. */
+    private fun forgetProcess() {
+        val database = AppDatabase::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }
+        (database.get(null) as AppDatabase?)?.close()
+        database.set(null, null)
+        val factory = ViewModelProvider.AndroidViewModelFactory::class.java
+        factory.declaredFields.filter { Modifier.isStatic(it.modifiers) && it.type == factory }.forEach { it.isAccessible = true; it.set(null, null) }
+    }
+
+    @Before
+    fun setUp() = forgetProcess()
+
+    @After
+    fun tearDown() = forgetProcess()
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        // 창 그림은 뒤에서 풀리므로 남길 때만 잠깐 기다린다.
+        if (System.getProperty("roborazzi.test.record") == "true") repeat(12) { Thread.sleep(150); compose.waitForIdle() }
+        compose.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+
+    private fun wait(tag: String) = compose.waitUntil(60_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun tap(tag: String) {
+        wait(tag)
+        compose.onNodeWithTag(tag).performClick()
+        compose.waitForIdle()
+    }
+
+    /** 요한복음 3장을 읽던 사람으로 앱을 열고 [prepare] 가 넣은 연구를 연다. */
+    private fun openStudy(language: String = "KO", wall: String = "COSMIC_NIGHT", theme: String = "DARK", prepare: suspend () -> String, walk: (String) -> Unit) {
+        prefs.edit().clear().putString("app_language", language).putBoolean("onboarding_completed", true)
+            .putString("reader_last_book", "요한복음").putInt("reader_last_chapter", 3)
+            .putString("reader_theme", wall).putString("theme_mode", theme).putString("reader_translation_mode", "KOREAN").commit()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            // 본문이 보이면 성경이 DB 에 다 담긴 것이다.
+            wait("passage_1")
+            walk(runBlocking { prepare() })
+        }
+    }
+
+    private fun marks(study: String): List<StudyMarkup> = runBlocking { db.studyMarkupDao().observeBySession(study).first() }
+
+    /** 본문에서 [word] 가 놓인 자리를 손끝으로 누른다. */
+    private fun touch(verseText: String, word: String) {
+        val node = compose.onNode(hasText(verseText))
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val box = layouts.single().getBoundingBox(verseText.indexOf(word))
+        node.performTouchInput { click(box.center) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun phone_opensTheStudyAndWalksTheNineSteps() = openStudy(prepare = { StudySample.fill(db) }) { john ->
+        tap("tab_study")
+        wait("study_session_card_$john")
+        // 글이 적힌 단계 수만큼 작은 창에 불이 들어온다. 맨 앞이 요한복음(여섯), 다음이 시편(일곱)이다.
+        for (steps in listOf(6, 7)) compose.waitUntil(60_000) {
+            compose.onAllNodesWithContentDescription(LanguageManager.getTranslation("study_lights_a11y", "KO").format(steps)).fetchSemanticsNodes().isNotEmpty()
+        }
+        shot("32_study_list")
+        tap("study_session_card_$john")
+        wait("study_passage")
+        // 마지막으로 서 있던 단계에서 열린다.
+        compose.onNodeWithTag(StudyStep.MARKUP.tag).assertIsSelected()
+        wait("study_markup_item_${marks(john).first().id}")
+
+        // 선반을 끌어내리면 본문이 그만큼 넓어진다.
+        fun passage() = compose.onNodeWithTag("study_passage").fetchSemanticsNode().size.height
+        val before = passage()
+        compose.onNodeWithTag("study_passage_fold").performTouchInput { swipe(center, center + Offset(0f, 113.dp.toPx()), 400) }
+        compose.waitForIdle()
+        assertTrue("$before -> ${passage()}", passage() > before + 150)
+        // 표시가 몰린 3절부터 보이게 한다.
+        compose.onNodeWithTag("study_passage").performScrollToIndex(2).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 30f) }
+        shot("30_study")
+
+        for (step in StudyStep.entries) {
+            compose.onNodeWithTag(step.tag).performScrollTo().performClick().assertIsSelected()
+            compose.waitForIdle()
+        }
+        // 본문을 접으면 엮은 글이 한눈에 들어온다.
+        tap("study_passage_fold")
+        tap("study_report_generate")
+        wait("study_report_preview_card")
+        // 나간 뒤에도 어느 단계에 있었는지 남는다.
+        compose.waitUntil(20_000) { runBlocking { db.studySessionDao().findById(john)?.currentStage == StudyStep.REPORT.stage } }
+    }
+
+    @Test
+    @Config(qualifiers = "ko-w1280dp-h800dp-land-xhdpi")
+    fun wide_marksAndLinksWordsByTouchingTheText() = openStudy(prepare = { StudySample.fill(db) }) { john ->
+        tap("tab_study")
+        tap("study_session_card_$john")
+        wait("study_passage")
+        wait("study_markup_item_${marks(john).first().id}")
+        shot("31_wide_study")
+
+        val before = marks(john).size
+        val first = runBlocking { db.bibleDao().getVersesByBookChapter("요한복음", 3) }.first { it.verse == 1 }.text
+        tap("study_tap_mode_mark")
+        touch(first, "관원이라")
+        compose.waitUntil(20_000) { marks(john).size == before + 1 }
+        val made = marks(john).single { it.selectedText == "관원이라" }
+        assertEquals(first.indexOf("관원이라"), made.startOffset)
+        assertEquals(MarkType.KEYWORD, made.markType)
+        // 같은 말을 다시 누르면 표시가 지워진다.
+        touch(first, "관원이라")
+        compose.waitUntil(20_000) { marks(john).size == before }
+
+        tap("study_tap_mode_link")
+        touch(first, "니고데모라")
+        touch(first, "하는")
+        compose.waitUntil(20_000) { marks(john).size == before + 2 }
+        val (subject, verb) = marks(john).let { all -> all.single { it.selectedText == "니고데모라" } to all.single { it.selectedText == "하는" } }
+        assertEquals(MarkType.SUBJECT to MarkType.VERB, subject.markType to verb.markType)
+        compose.waitUntil(20_000) {
+            runBlocking { db.studyMarkupLinkDao().observeBySession(john).first() }.any { it.fromMarkupId == subject.id && it.toMarkupId == verb.id && it.linkType == LinkType.SUBJECT_VERB }
+        }
+    }
+
+    @Test
+    fun english_hasNoKoreanOutsideTheScripture() = openStudy(
+        "EN", "LIGHT", "LIGHT", { StudySample.repository(db).createSession("Night visit", "요한복음", "John", 43, 3, 1, 3, 15).id }
+    ) { john ->
+        val scripture = runBlocking { db.bibleDao().getVersesByBookChapter("요한복음", 3) }.map { it.text }.toSet()
+        val hangul = Regex("[가-힣ㄱ-ㅎ]")
+        fun texts(node: SemanticsNode): List<String> = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+            node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + listOfNotNull(node.config.getOrNull(SemanticsProperties.StateDescription)) +
+            node.children.flatMap(::texts)
+        fun check(where: String) {
+            val leaked = texts(compose.onRoot(useUnmergedTree = true).fetchSemanticsNode()).filter { it !in scripture && (hangul in it || Regex("^[a-z]+(_[a-z]+)+$").matches(it)) }
+            assertTrue("$where: $leaked", leaked.isEmpty())
+        }
+        tap("tab_study")
+        wait("study_session_card_$john")
+        check("list")
+        tap("study_session_card_$john")
+        wait("study_passage")
+        for (step in StudyStep.entries) {
+            compose.onNodeWithTag(step.tag).performScrollTo().performClick()
+            compose.waitForIdle()
+            check(step.name)
+        }
+        tap("study_report_generate")
+        wait("study_report_preview_card")
+        check("report")
+    }
+}
