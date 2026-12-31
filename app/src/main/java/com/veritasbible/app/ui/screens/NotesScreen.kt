@@ -115,12 +115,12 @@ private fun Memo(note: Note, bookId: Int, reference: String, onOpen: () -> Unit,
         Column(Modifier.weight(1f).padding(start = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(reference, style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 25.sp, color = light))
-                    Text(day, style = TextStyle(fontFamily = Ui, fontSize = 12.sp, lineHeight = 17.sp, color = chapel.faint))
+                    Text(reference, style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 25.sp, color = light))
+                    Text(day, style = WholeWords.copy(fontFamily = Ui, fontSize = 12.sp, lineHeight = 17.sp, color = chapel.faint))
                 }
                 IconButton(onClick = onDelete, modifier = Modifier.testTag("delete_note_button_${note.id}")) { Icon(Icons.Rounded.DeleteOutline, tr("common_delete"), tint = chapel.faint) }
             }
-            Text(note.content, Modifier.padding(top = 6.dp), style = TextStyle(fontFamily = Scripture, fontSize = 16.sp, lineHeight = 28.sp, color = chapel.ink))
+            Text(note.content, Modifier.padding(top = 6.dp), style = WholeWords.copy(fontFamily = Scripture, fontSize = 16.sp, lineHeight = 28.sp, color = chapel.ink))
         }
     }
 }
@@ -132,12 +132,12 @@ private fun LitVerse(verse: BibleVerse, english: Boolean, onOpen: () -> Unit) {
     Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().clickable(role = Role.Button, onClickLabel = tr("notes_go_to_verse"), onClick = onOpen).padding(vertical = 14.dp).testTag("light_item_${verse.id}")) {
         PaneWindow(verse.bookId, verse.chapter, Modifier.width(46.dp).height(74.dp))
         Column(Modifier.weight(1f).padding(start = 18.dp)) {
-            Text("${if (english) verse.bookEn else verse.book} ${verse.chapter}:${verse.verse}", style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 25.sp, color = chapel.legible(color)))
+            Text("${if (english) verse.bookEn else verse.book} ${verse.chapter}:${verse.verse}", style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 25.sp, color = chapel.legible(color)))
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(background = color.copy(alpha = if (chapel.dark) .38f else .30f))) { append(typeset(if (english || missingKorean(verse)) verse.textEn else verse.text)) }
                 },
-                Modifier.padding(top = 6.dp), style = TextStyle(fontFamily = Scripture, fontSize = 17.sp, lineHeight = 30.sp, color = chapel.ink)
+                Modifier.padding(top = 6.dp), style = WholeWords.copy(fontFamily = Scripture, fontSize = 17.sp, lineHeight = 30.sp, color = chapel.ink)
             )
         }
     }

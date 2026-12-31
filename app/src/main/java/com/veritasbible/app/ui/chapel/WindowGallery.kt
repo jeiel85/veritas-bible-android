@@ -112,7 +112,7 @@ private fun Corridor(
         val side = 22.dp
         val gap = 16.dp
         val room = maxWidth - side * 2
-        val columns = ((room + gap) / ((if (maxWidth >= 700.dp) 128.dp else 98.dp) + gap)).toInt().coerceIn(2, 8)
+        val columns = ((room + gap) / ((if (maxWidth >= 700.dp) 128.dp else 92.dp) + gap)).toInt().coerceIn(2, 8)
         val cell = (room - gap * (columns - 1)) / columns
         val stretches = remember(columns) { corridor(columns) }
         // 처음 들어오면 지금 읽는 책의 창 앞에 선다.
@@ -142,13 +142,13 @@ private fun Corridor(
                             Spacer(Modifier.width(14.dp))
                             Text(
                                 trf("gallery_lit", done, total),
-                                style = TextStyle(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft), modifier = Modifier.padding(bottom = 10.dp)
+                                style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft), modifier = Modifier.padding(bottom = 10.dp)
                             )
                         }
                     }
                     is Stretch.Sign -> Text(
                         tr(stretch.label), textAlign = TextAlign.Center,
-                        style = TextStyle(fontFamily = Ui, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = chapel.soft),
+                        style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = chapel.soft),
                         modifier = Modifier.fillMaxWidth().padding(top = 30.dp, bottom = 18.dp).semantics { heading() }
                     )
                     is Stretch.Windows -> Row(
@@ -206,11 +206,11 @@ private fun CorridorWindow(entry: BookCatalogEntry, window: BookWindow, read: Se
         )
         Text(
             name, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, color = if (here) chapel.legible(window.accent) else chapel.ink)
+            style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, color = if (here) chapel.legible(window.accent) else chapel.ink)
         )
         Text(
             "${read.size} / ${window.chapters}",
-            style = TextStyle(fontFamily = Ui, fontSize = 11.sp, lineHeight = 15.sp, color = chapel.faint)
+            style = WholeWords.copy(fontFamily = Ui, fontSize = 11.sp, lineHeight = 15.sp, color = chapel.faint)
         )
     }
 }
@@ -225,7 +225,7 @@ private fun BeforeWindow(
     val english = isEnglishUi()
     val glass by rememberGlass(window.bookId)
     val mask = remember(glass, read, here) { glass?.mask { if (it in read || it == here) 1f else .46f } }
-    val spill = remember(glass) { glass?.let { blurredLight(it, wholeCamera(1.4f)) } }
+    val spill = remember(glass, chapel.dark) { glass?.let { blurredLight(it, wholeCamera(1.4f), chapel.dark) } }
     val slant = rememberSunSlant()
     val density = LocalDensity.current
     Column(
@@ -237,10 +237,10 @@ private fun BeforeWindow(
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     if (english) entry.en else entry.ko,
-                    style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 30.sp, color = chapel.ink),
+                    style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 30.sp, color = chapel.ink),
                     modifier = Modifier.semantics { heading() }
                 )
-                Text(trf("gallery_read_count", window.chapters, read.size), style = TextStyle(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft))
+                Text(trf("gallery_read_count", window.chapters, read.size), style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft))
             }
             IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, tr("common_close"), tint = chapel.ink) }
         }
@@ -293,12 +293,16 @@ private fun BeforeWindow(
                         if (chapter == here) Box(Modifier.fillMaxSize().drawBehind {
                             drawCircle(Color.Black.copy(alpha = .42f), radius = (fs * .95f).dp.toPx().coerceAtMost(size.width / 2))
                             drawCircle(Color.White, radius = (fs * .95f).dp.toPx().coerceAtMost(size.width / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
+                        }) else Box(Modifier.fillMaxSize().drawBehind {
+                            // 흰 유리 위에서도 숫자가 보이게 뒤를 살짝 눌러 준다.
+                            val r = (fs * 1.05f).dp.toPx()
+                            drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = .44f), .5f to Color.Black.copy(alpha = .30f), 1f to Color.Transparent, center = center, radius = r), r)
                         })
                         Text(
                             chapter.toString(),
                             style = TextStyle(
                                 fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = with(density) { fs.dp.toSp() },
-                                color = Color.White, shadow = Shadow(Color.Black.copy(alpha = .9f), Offset.Zero, 7f)
+                                color = Color.White, shadow = Shadow(Color.Black.copy(alpha = .9f), Offset.Zero, with(density) { 2.5.dp.toPx() })
                             )
                         )
                     }

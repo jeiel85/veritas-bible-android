@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
@@ -146,10 +148,13 @@ fun ChapelTheme(chapel: Chapel, accent: Color, content: @Composable () -> Unit) 
 }
 
 private fun ui(size: Int, line: Int, weight: Int = 400) =
-    TextStyle(fontFamily = Ui, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
+    WholeWords.copy(fontFamily = Ui, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
+
+/** 우리말을 낱말 가운데서 끊지 않는다. 안드로이드 13 아래에서는 예전처럼 글자 단위로 끊긴다. */
+val WholeWords = TextStyle(localeList = LocaleList("ko"), lineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase))
 
 private fun serif(size: Int, line: Int, weight: FontWeight = FontWeight.SemiBold) =
-    TextStyle(fontFamily = Scripture, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+    WholeWords.copy(fontFamily = Scripture, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
 private val ChapelTypography = Typography(
     displayLarge = serif(48, 58), displayMedium = serif(40, 50), displaySmall = serif(34, 44),

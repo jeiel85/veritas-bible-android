@@ -76,8 +76,8 @@ fun SettingsScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(44.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Veritas Bible", style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = chapel.ink))
-                    Text(BuildConfig.VERSION_NAME, style = TextStyle(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft))
+                    Text("Veritas Bible", style = WholeWords.copy(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = chapel.ink))
+                    Text(BuildConfig.VERSION_NAME, style = WholeWords.copy(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft))
                 }
                 TextButton(onClick = { dialog = SettingsDialog.LICENSES }, modifier = Modifier.testTag("licenses_button")) { Text(tr("settings_licenses")) }
             }
@@ -108,7 +108,7 @@ private enum class SettingsDialog { EXPORT, IMPORT, WIPE, LICENSES }
 private fun Part(title: String, note: String?) {
     Spacer(Modifier.height(38.dp))
     SectionLabel(title, Modifier.padding(bottom = 0.dp))
-    if (note != null) Text(note, Modifier.padding(bottom = 14.dp), style = TextStyle(fontFamily = Ui, fontSize = 14.sp, lineHeight = 23.sp, color = LocalChapel.current.soft))
+    if (note != null) Text(note, Modifier.padding(bottom = 14.dp), style = WholeWords.copy(fontFamily = Ui, fontSize = 14.sp, lineHeight = 23.sp, color = LocalChapel.current.soft))
 }
 
 @Composable

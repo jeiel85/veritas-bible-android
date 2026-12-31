@@ -2,7 +2,10 @@ package com.veritasbible.app.ui.chapel
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Region
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.test.core.app.ApplicationProvider
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -45,6 +48,21 @@ class ChapelLogicTest {
                 val x = (pane.center.x * ids.width).toInt().coerceIn(0, ids.width - 1)
                 val y = (pane.center.y * ids.height).toInt().coerceIn(0, ids.height - 1)
                 assertEquals("$book 번 창 ${i + 1}장", i + 1, pixels[y * ids.width + x] and 0xFF)
+            }
+        }
+    }
+
+    /** 회랑(높이 1.61배)과 장 고르기(1.52배)의 아치 바깥으로 밀려난 장 번호가 없어야 한다. */
+    @Test
+    fun everyChapterNumber_sitsInsideTheArch() {
+        for ((aspect, k) in listOf(1.61f to .82f, 1.52f to .78f)) {
+            val size = Size(1000f, 1000f * aspect)
+            val arch = Region().apply { setPath(lancetPath(size, k).asAndroidPath(), Region(0, 0, 1000, size.height.toInt())) }
+            val view = wholeCamera(aspect)
+            for (window in WindowStore.catalog(context).values) window.panes.forEachIndexed { i, pane ->
+                val x = (pane.center.x - view.left) / view.width * size.width
+                val y = (pane.center.y - view.top) / view.height * size.height
+                assertTrue("${window.bookId} 번 창 ${i + 1}장 ($aspect)", arch.contains(x.toInt(), y.toInt()))
             }
         }
     }

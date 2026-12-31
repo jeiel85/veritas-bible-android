@@ -195,8 +195,9 @@ private const val SPILL_PAD = 0.18f
 /**
  * 창을 지나 벽과 바닥에 떨어지는 빛. 카메라에 담긴 유리를 작게 줄여 흐린다.
  * 창턱 가까이는 또렷하고 멀어질수록 가장자리까지 풀어진다.
+ * [dark] 면 흰 유리의 빛을 눌러, 밝은 글자를 그 위에 놓아도 읽히게 한다.
  */
-fun blurredLight(glass: GlassPicture, camera: Rect, width: Int = 48): ImageBitmap {
+fun blurredLight(glass: GlassPicture, camera: Rect, dark: Boolean, width: Int = 48): ImageBitmap {
     val src = glass.image.asAndroidBitmap()
     val left = (camera.left * src.width).roundToInt().coerceIn(0, src.width - 2)
     val top = (camera.top * src.height).roundToInt().coerceIn(0, src.height - 2)
@@ -217,11 +218,20 @@ fun blurredLight(glass: GlassPicture, camera: Rect, width: Int = 48): ImageBitma
     for (y in 0 until height) {
         // 바닥에서는 창턱이 가까우니 위아래를 뒤집는다.
         small.getPixels(row, 0, width, 0, height - 1 - y, width, 1)
-        for (x in 0 until width) px[y * full + pad + x] = row[x] or (0xFF shl 24)
+        for (x in 0 until width) px[y * full + pad + x] = if (dark) subdued(row[x]) else row[x] or (0xFF shl 24)
     }
     val passes = 22
     for (pass in 0 until passes) px = softened(px, full, height, fromRow = if (pass < 2) 0 else height * (pass - 2) / passes)
     return Bitmap.createBitmap(px, full, height, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+/** 밝을수록 더 누르고, 눌러서 바랜 색은 조금 되살린다. */
+private fun subdued(c: Int): Int {
+    val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+    val y = .30f * r + .59f * g + .11f * b
+    val k = 1f / (1f + 1.25f * y / 255f)
+    fun tone(v: Int) = ((y + (v - y) * 1.3f) * k).roundToInt().coerceIn(0, 255)
+    return (0xFF shl 24) or (tone(r) shl 16) or (tone(g) shl 8) or tone(b)
 }
 
 /** [fromRow] 줄부터 아래로 한 번 흐린다. 빈 자리는 색에 섞지 않고 옅어지기만 한다. */
@@ -246,8 +256,9 @@ private fun softened(px: IntArray, w: Int, h: Int, fromRow: Int): IntArray {
  * 창 아래로 떨어진 빛. 햇빛은 나란히 들어오므로 창의 아래쪽이 가까이, 위쪽이 멀리 놓인다.
  *
  * @param slant 해의 자리에 따라 옆으로 눕는 정도(-1~1).
+ * @param aloft 창턱에서 시작하지 않고 벽에 비껴든 빛이면 위쪽도 서서히 든다.
  */
-fun DrawScope.drawSpill(chapel: Chapel, light: ImageBitmap, at: Offset, width: Float, length: Float, slant: Float, strength: Float) {
+fun DrawScope.drawSpill(chapel: Chapel, light: ImageBitmap, at: Offset, width: Float, length: Float, slant: Float, strength: Float, aloft: Boolean = false) {
     if (strength <= 0.01f) return
     drawIntoCanvas { canvas ->
         val area = Rect(at.x - width, at.y, at.x + width * 2, at.y + length)
@@ -268,9 +279,10 @@ fun DrawScope.drawSpill(chapel: Chapel, light: ImageBitmap, at: Offset, width: F
             )
         }
         // 밝은 벽에서는 본문이 묻히지 않게 창턱을 벗어나면 빨리 옅어진다.
-        val fade = if (chapel.dark) arrayOf(0f to Color.Black, .5f to Color.Black.copy(alpha = .55f), 1f to Color.Transparent)
+        val fade = if (aloft) arrayOf(0f to Color.Transparent, .30f to Color.Black, .55f to Color.Black.copy(alpha = .7f), 1f to Color.Transparent)
+        else if (chapel.dark) arrayOf(0f to Color.Black, .22f to Color.Black.copy(alpha = .84f), .55f to Color.Black.copy(alpha = .46f), 1f to Color.Transparent)
         else arrayOf(0f to Color.Black, .24f to Color.Black.copy(alpha = .62f), .6f to Color.Black.copy(alpha = .34f), 1f to Color.Transparent)
-        drawRect(Brush.verticalGradient(*fade, startY = area.top, endY = area.bottom), area.topLeft, area.size, blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(*fade, startY = area.top, endY = area.bottom), Offset(area.left - 2f, area.top - 2f), Size(area.width + 4f, area.height + 4f), blendMode = BlendMode.DstIn)
         canvas.restore()
     }
 }

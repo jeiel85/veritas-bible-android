@@ -21,7 +21,7 @@ import org.json.JSONObject
 
 /** 장 하나에 해당하는 유리 조각 묶음. 좌표는 창 그림을 1x1 로 본 값이다. */
 @Immutable
-data class Pane(val center: Offset, val radius: Float, val bounds: Rect)
+data class Pane(val center: Offset, val radius: Float, val bounds: Rect, val tint: Color)
 
 /** 책 한 권의 창: 빛 색 셋과 장마다의 유리 조각. */
 @Immutable
@@ -82,7 +82,7 @@ object WindowStore {
                 List(panes.length()) { i ->
                     val p = panes.getJSONArray(i)
                     fun f(n: Int) = p.getDouble(n).toFloat()
-                    Pane(Offset(f(0), f(1)), f(2), Rect(f(3), f(4), f(5), f(6)))
+                    Pane(Offset(f(0), f(1)), f(2), Rect(f(3), f(4), f(5), f(6)), Color(android.graphics.Color.parseColor(p.getString(7))))
                 }
             )
         }
