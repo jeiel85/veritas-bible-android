@@ -8,6 +8,10 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
+/**
+ * 메모를 DB 에 담을 때와 1.8.5 까지의 백업에 쓴 옛 형식(AES-CBC, 고정 IV·salt).
+ * 이미 저장된 메모와 옛 백업을 읽어야 하므로 형식을 바꾸지 않는다. 새 백업은 [BackupCipher] 가 만든다.
+ */
 object CryptoUtils {
     private const val ALGORITHM = "AES/CBC/PKCS5Padding"
     private const val INSTANCE = "PBKDF2WithHmacSHA1"
@@ -26,19 +30,17 @@ object CryptoUtils {
 
     /**
      * Encrypts plain text (such as user-written memos) with a secure passphrase.
+     *
+     * @throws java.security.GeneralSecurityException 기기가 암호화를 못 하면 던진다.
+     *   예전처럼 평문을 돌려주면 암호화된 줄 알고 저장하게 된다.
      */
     fun encrypt(plainText: String, secretKeyPass: String = "VeritasStudyPassKey"): String {
         if (plainText.isEmpty()) return ""
-        return try {
-            val key = getSecretKey(secretKeyPass)
-            val cipher = Cipher.getInstance(ALGORITHM)
-            cipher.init(Cipher.ENCRYPT_MODE, key, IvParameterSpec(IV_BYTES))
-            val encryptedBytes = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
-            Base64.encodeToString(encryptedBytes, Base64.NO_WRAP or Base64.URL_SAFE).trim()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            plainText
-        }
+        val key = getSecretKey(secretKeyPass)
+        val cipher = Cipher.getInstance(ALGORITHM)
+        cipher.init(Cipher.ENCRYPT_MODE, key, IvParameterSpec(IV_BYTES))
+        val encryptedBytes = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(encryptedBytes, Base64.NO_WRAP or Base64.URL_SAFE).trim()
     }
 
     /**

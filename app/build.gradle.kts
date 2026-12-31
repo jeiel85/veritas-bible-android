@@ -16,8 +16,8 @@ android {
     applicationId = "com.veritasbible.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 10
-    versionName = "1.8.5"
+    versionCode = 11
+    versionName = "2.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -51,6 +51,8 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      // 시험판은 배포판과 나란히 깔려 자료를 건드리지 않는다.
+      applicationIdSuffix = ".debug"
       if (file("${rootDir}/debug.keystore").exists()) {
         signingConfig = signingConfigs.getByName("debugConfig")
       }

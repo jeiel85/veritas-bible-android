@@ -2,58 +2,66 @@ package com.veritasbible.app.ui.screens
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.veritasbible.app.data.BibleVerse
-import com.veritasbible.app.data.ReaderPreferences
-import com.veritasbible.app.ui.BibleViewModel
-import com.veritasbible.app.ui.tr
-import com.veritasbible.app.ui.verseItemIndex
-import com.veritasbible.app.util.LanguageManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.compose.ui.text.style.TextAlign
-import java.util.Locale
+import com.veritasbible.app.data.BibleVerse
+import com.veritasbible.app.ui.BibleViewModel
+import com.veritasbible.app.ui.chapel.*
+import com.veritasbible.app.ui.isEnglishUi
+import com.veritasbible.app.ui.tr
+import com.veritasbible.app.ui.trf
+import com.veritasbible.app.util.LanguageManager
 import kotlinx.coroutines.delay
-
-enum class ReadTheme(val bg: Color, val text: Color, val border: Color) {
-    LIGHT(Color(0xFFFFFFFF), Color(0xFF1A1A1A), Color(0xFFE2E8F0)),
-    SEPIA(Color(0xFFFBF0D9), Color(0xFF422006), Color(0xFFEADBBE)),
-    COSMIC_NIGHT(Color(0xFF0F172A), Color(0xFFF1F5F9), Color(0xFF1E293B));
-
-    companion object {
-        /** 저장된 이름을 enum 으로. 모르는 값이면 기본 테마. */
-        fun fromName(name: String): ReadTheme = entries.firstOrNull { it.name == name } ?: COSMIC_NIGHT
-    }
-}
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class TranslationMode {
     KOREAN,
@@ -83,883 +91,477 @@ data class ReaderStudyRange(
     val endVerse: Int
 )
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+/** 창에서 빛이 번질 때의 움직임. 처음에 천천히 밝아지다가 길게 가라앉는다. */
+private val DawnEasing = CubicBezierEasing(0.3f, 0f, 0.12f, 1f)
+
+private enum class Picker { NONE, BOOKS, CHAPTERS }
+
 @Composable
 fun BibleReaderScreen(
     viewModel: BibleViewModel,
     modifier: Modifier = Modifier,
     onNavigateToNotes: () -> Unit = {},
-    onStartStudy: (ReaderStudyRange?) -> Unit = {}
+    onStartStudy: (ReaderStudyRange?) -> Unit = {},
+    onChromeVisible: (Boolean) -> Unit = {}
 ) {
-    val currentBook by viewModel.currentBook.collectAsState()
-    val currentChapter by viewModel.currentChapter.collectAsState()
-    val availableBooks by viewModel.availableBooks.collectAsState()
-    val availableChapters by viewModel.availableChapters.collectAsState()
-    val appLanguage by viewModel.appLanguage.collectAsState()
-    val koToEn by viewModel.bookKoToEn.collectAsState()
-    val currentVerses by viewModel.currentVerses.collectAsState()
-    val currentSessionSec by viewModel.currentSessionSeconds.collectAsState()
-    val isBibleDownloaded by viewModel.isBibleDownloaded.collectAsState()
+    val themeName by viewModel.readerTheme.collectAsState()
+    val bookId by viewModel.currentBookId.collectAsState()
+    val windows = rememberWindows()
+    val chapel = chapelFor(themeName)
+    val window = windows[bookId]
+    ChapelTheme(chapel, window?.accent ?: chapel.soft) {
+        StoneRoom(modifier.fillMaxSize()) {
+            if (window == null) EmptyReader(viewModel) else ReaderRoom(viewModel, window, onStartStudy, onChromeVisible)
+        }
+    }
+}
 
-    // Reader UI styling settings. ViewModel 이 prefs 에 저장해 앱을 다시 켜도 유지된다.
+@Composable
+private fun ReaderRoom(
+    viewModel: BibleViewModel,
+    window: BookWindow,
+    onStartStudy: (ReaderStudyRange?) -> Unit,
+    onChromeVisible: (Boolean) -> Unit
+) {
+    val chapel = LocalChapel.current
+    val english = isEnglishUi()
+    val density = LocalDensity.current
+    val book by viewModel.currentBook.collectAsState()
+    val chapter by viewModel.currentChapter.collectAsState()
+    val verses by viewModel.currentVerses.collectAsState()
+    val catalog by viewModel.bookCatalog.collectAsState()
     val fontSize by viewModel.readerFontSize.collectAsState()
-    val readThemeName by viewModel.readerTheme.collectAsState()
-    val translationModeName by viewModel.translationMode.collectAsState()
-    val readTheme = ReadTheme.fromName(readThemeName)
-    val translationMode = TranslationMode.fromName(translationModeName)
-    val isEn = LanguageManager.isEnglish(appLanguage)
-    val pendingScrollVerse by viewModel.pendingScrollVerse.collectAsState()
+    val modeName by viewModel.translationMode.collectAsState()
+    val mode = TranslationMode.fromName(modeName)
+    val verseByVerse by viewModel.verseByVerse.collectAsState()
+    val readChapters by viewModel.readChapters.collectAsState()
+    val pending by viewModel.pendingScrollVerse.collectAsState()
+    val accent = chapel.legible(window.accent, 5f)
 
-    // Dropdown visibility states
-    var showBookDropdown by remember { mutableStateOf(false) }
-    var showChapterDropdown by remember { mutableStateOf(false) }
-
-    // Selected verse popup actions states.
-    // 한 절 anchor + (optional) target. anchor == target 이면 단일 선택, 다르면 범위.
-    var selectionAnchor by remember { mutableStateOf<BibleVerse?>(null) }
-    var selectionTarget by remember { mutableStateOf<BibleVerse?>(null) }
-    var showNoteDialog by remember { mutableStateOf(false) }
-    var noteInputText by remember { mutableStateOf("") }
-
-    // 챕터/책이 바뀌면 선택은 해제 (다른 절 ID들이라 의미 없음).
-    LaunchedEffect(currentBook, currentChapter) {
-        selectionAnchor = null
-        selectionTarget = null
+    val here = verses.firstOrNull()?.let { it.book == book && it.chapter == chapter } == true
+    val passages = remember(verses, verseByVerse, mode, here) {
+        if (here) passagesOf(verses, verseByVerse || mode == TranslationMode.COMBINED) else emptyList()
     }
 
-    // 현재 선택된 절 목록 (정렬된 범위). 표시·일괄 작업·범위 전달에 모두 사용.
-    val selectedVerses: List<BibleVerse> = remember(selectionAnchor, selectionTarget, currentVerses) {
-        val a = selectionAnchor ?: return@remember emptyList()
-        val t = selectionTarget ?: a
-        val (low, high) = if (a.verse <= t.verse) a.verse to t.verse else t.verse to a.verse
-        currentVerses.filter { it.verse in low..high }
+    var picker by rememberSaveable { mutableStateOf(Picker.NONE) }
+    var showType by rememberSaveable { mutableStateOf(false) }
+    var anchor by remember(book, chapter) { mutableStateOf<BibleVerse?>(null) }
+    var target by remember(book, chapter) { mutableStateOf<BibleVerse?>(null) }
+    var arrived by remember(book, chapter) { mutableIntStateOf(0) }
+    val picked = remember(anchor, target, verses) {
+        val a = anchor ?: return@remember emptyList()
+        val b = target ?: a
+        val range = minOf(a.verse, b.verse)..maxOf(a.verse, b.verse)
+        verses.filter { it.verse in range }
     }
-    // 절을 선택한 상태에서 뒤로가기는 선택만 해제한다(앱 종료 대신 한 뎁스 위로).
-    BackHandler(enabled = selectionAnchor != null) {
-        selectionAnchor = null
-        selectionTarget = null
+    val pickedIds = remember(picked, arrived) { picked.mapTo(HashSet()) { it.id }.also { if (arrived != 0) it += arrived } }
+    fun clearPick() { anchor = null; target = null }
+    BackHandler(enabled = anchor != null) { clearPick() }
+
+    val list = rememberLazyListState()
+    val layouts = remember(passages) { mutableStateMapOf<Int, Pair<SetText, TextLayoutResult>>() }
+    ReadingClock(viewModel)
+
+    // 다른 장을 열면 맨 위에서 시작한다.
+    LaunchedEffect(book, chapter) { if (viewModel.pendingScrollVerse.value == null) list.scrollToItem(0) }
+
+    // 검색 결과·메모에서 넘어온 절까지 내려가 잠깐 표시한다. 그 장의 본문이 뜬 뒤에 한 번만.
+    LaunchedEffect(pending, passages) {
+        val to = pending ?: return@LaunchedEffect
+        val index = passageItemIndex(passages, to) ?: return@LaunchedEffect
+        list.scrollToItem(index)
+        val passage = passages.getOrNull(index - 1)
+        val verse = passage?.verses?.firstOrNull { it.verse == to.verse }
+        if (passage != null && verse != null) {
+            val laid = withTimeoutOrNull(800) { snapshotFlow { layouts[passage.key] }.filterNotNull().first() }
+            val top = laid?.let { (set, l) -> set.ranges.first { it.first.id == verse.id }.second.let { r -> l.getLineTop(l.getLineForOffset(r.start)) } } ?: 0f
+            list.scrollBy(top - with(density) { 132.dp.toPx() })
+            arrived = verse.id
+        }
+        viewModel.consumePendingScroll()
+    }
+    LaunchedEffect(arrived) { if (arrived != 0) { delay(2600); arrived = 0 } }
+
+    // 아래로 읽어 내려가면 아래 막대를 숨기고, 되돌아오면 다시 보인다.
+    LaunchedEffect(list) {
+        var lastIndex = 0
+        var lastOffset = 0
+        snapshotFlow { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }.collect { (i, o) ->
+            viewModel.noteReaderTouched()
+            val down = i > lastIndex || (i == lastIndex && o > lastOffset + 6)
+            val up = i < lastIndex || (i == lastIndex && o < lastOffset - 6)
+            if (i == 0 && o < 40) onChromeVisible(true) else if (down) onChromeVisible(false) else if (up) onChromeVisible(true)
+            lastIndex = i; lastOffset = o
+        }
+    }
+    LaunchedEffect(anchor, picker) { if (anchor != null || picker != Picker.NONE) onChromeVisible(false) else if (!list.canScrollBackward) onChromeVisible(true) }
+
+    // 창: 책을 바꾸면 유리에 빛이 새로 들고, 장을 바꾸면 그 장의 유리로 옮겨 간다.
+    val glass by rememberGlass(window.bookId)
+    val pane = window.panes[(chapter - 1).coerceIn(0, window.panes.lastIndex)]
+    val mask = remember(glass, chapter) { glass?.mask { if (it == chapter) 1f else .66f } }
+    val dawn = remember(window.bookId) { Animatable(0f) }
+    val travel = remember(window.bookId) { Animatable(0f) }
+    var from by remember(window.bookId) { mutableStateOf<Pane?>(null) }
+    var to by remember(window.bookId) { mutableStateOf(pane) }
+    LaunchedEffect(window.bookId, glass != null) {
+        if (glass != null) dawn.animateTo(1f, tween(1500, easing = DawnEasing))
+    }
+    LaunchedEffect(window.bookId, chapter, glass != null) {
+        if (glass == null) return@LaunchedEffect
+        if (to != pane) { from = to; to = pane; travel.snapTo(0f); travel.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
+        else { from = null; travel.snapTo(0f); travel.animateTo(1f, tween(2100, delayMillis = 350, easing = FastOutSlowInEasing)) }
+    }
+    val camera: (Float) -> Rect = { aspect -> lerpRect(from?.let { paneCamera(it, aspect) } ?: wholeCamera(aspect), paneCamera(to, aspect), travel.value) }
+
+    fun tap(v: BibleVerse) {
+        val a = anchor
+        when {
+            a == null -> { anchor = v; target = v }
+            a.id == v.id && target?.id == v.id -> clearPick()
+            else -> target = v
+        }
     }
 
-    val selectedVerseIds: Set<Int> = remember(selectedVerses) { selectedVerses.map { it.id }.toSet() }
-    val isRangeSelection = selectedVerses.size > 1
-    val headlineVerse = selectedVerses.firstOrNull()
-    val tailVerse = selectedVerses.lastOrNull()
+    val scroll = rememberScrollMeter(list)
+    val name = if (english) window.bookId.let { id -> catalog.firstOrNull { it.bookId == id }?.en ?: book } else book
 
-    val clipboardManager = LocalClipboardManager.current
-    val context = LocalContext.current
-    val listState = rememberLazyListState()
+    BoxWithConstraints(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); viewModel.noteReaderTouched() } }
+        }
+    ) {
+        val wide = maxWidth >= 700.dp
+        val insets = WindowInsets.safeDrawing.asPaddingValues()
+        val top = insets.calculateTopPadding()
+        val bottom = insets.calculateBottomPadding()
+        val slant = rememberSunSlant()
 
-    // 읽기 타이머: 리더가 실제로 화면에 보이는 동안(RESUMED)에만 센다.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        if (wide) {
+            // 넓은 화면: 창은 왼쪽 벽에 서 있고, 빛이 오른쪽 본문 위로 지나간다.
+            val paneWidth = (maxWidth * 0.40f).coerceIn(290.dp, 480.dp)
+            val textWidth = maxWidth - paneWidth
+            val winWidth = paneWidth - 44.dp
+            val winHeight = minOf(maxHeight - top - bottom - 210.dp, winWidth * 2.1f)
+            val winTop = top + 26.dp
+            val light = rememberLight(glass, to, winHeight / winWidth)
+            Canvas(Modifier.fillMaxSize()) {
+                if (light != null) {
+                    val at = Offset(38.dp.toPx(), (winTop + winHeight).toPx())
+                    drawSpill(chapel, light, at, winWidth.toPx() * .94f, 330.dp.toPx(), .9f, .85f * dawn.value)
+                    // 옆 벽으로 비껴든 빛. 본문 자리라 옅게 둔다.
+                    drawCast(chapel, light, Rect(paneWidth.toPx() * .96f, winTop.toPx(), size.width, winTop.toPx() + winHeight.toPx() * .92f), .30f * dawn.value)
+                }
+            }
+            ChapelWindow(
+                glass, window, mask, camera, inset = 13f, k = .84f, reveal = { dawn.value }, origin = pane.center,
+                modifier = Modifier.offset(30.dp, winTop).size(winWidth, winHeight)
+                    .clickable(role = Role.Button) { picker = Picker.CHAPTERS }
+                    .semantics { contentDescription = name }
+            )
+            ChapterTitle(
+                window, name, chapter, accent, readChapters[window.bookId].orEmpty().contains(chapter),
+                onBook = { picker = Picker.BOOKS }, onChapter = { picker = Picker.CHAPTERS },
+                modifier = Modifier.offset(30.dp, winTop + winHeight + 14.dp).width(winWidth)
+            )
+            Box(Modifier.padding(start = paneWidth).fillMaxSize()) {
+                Scripture(
+                    passages, list, layouts, mode, fontSize, accent, pickedIds, ::tap,
+                    diglot = textWidth >= 560.dp,
+                    padding = PaddingValues(start = 26.dp, end = 44.dp, top = top + 74.dp, bottom = bottom + 130.dp),
+                    measure = if (mode == TranslationMode.COMBINED) 980.dp else 640.dp,
+                    head = { Spacer(Modifier.height(1.dp)) },
+                    foot = { ChapterEnd(viewModel, window, chapter, readChapters[window.bookId].orEmpty(), accent) }
+                )
+            }
+            ReaderBar(Modifier.align(Alignment.TopEnd).padding(top = top + 10.dp, end = 26.dp), "", 0f, chapel, onBook = { picker = Picker.BOOKS }, onType = { showType = true })
+        } else {
+            val winWidth = minOf(maxWidth - 32.dp, 560.dp)
+            val winHeight = minOf(maxHeight * 0.60f, winWidth * 1.42f)
+            val winTop = top + 6.dp
+            val left = (maxWidth - winWidth) / 2
+            val headHeight = winTop + winHeight + 146.dp
+            val light = rememberLight(glass, to, winHeight / winWidth)
+            Canvas(Modifier.fillMaxSize()) {
+                if (light == null) return@Canvas
+                val y = (winTop + winHeight).toPx() - scroll.value
+                val length = 620.dp.toPx()
+                if (y + length > 0f) drawSpill(chapel, light, Offset((left + 14.dp).toPx(), y), (winWidth - 28.dp).toPx(), length, slant * .8f, (if (chapel.dark) .78f else .85f) * dawn.value)
+            }
+            Scripture(
+                passages, list, layouts, mode, fontSize, accent, pickedIds, ::tap, diglot = false,
+                padding = PaddingValues(bottom = bottom + 130.dp), side = 24.dp, measure = 640.dp,
+                head = {
+                    Box(Modifier.fillMaxWidth().height(headHeight)) {
+                        ChapelWindow(
+                            glass, window, mask, camera, inset = 11f, k = .80f, reveal = { dawn.value }, origin = pane.center,
+                            modifier = Modifier.offset(left, winTop).size(winWidth, winHeight)
+                                .clickable(role = Role.Button) { picker = Picker.CHAPTERS }
+                                .semantics { contentDescription = name }
+                        )
+                        ChapterTitle(
+                            window, name, chapter, accent, readChapters[window.bookId].orEmpty().contains(chapter),
+                            onBook = { picker = Picker.BOOKS }, onChapter = { picker = Picker.CHAPTERS },
+                            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 24.dp).fillMaxWidth()
+                        )
+                    }
+                },
+                foot = { ChapterEnd(viewModel, window, chapter, readChapters[window.bookId].orEmpty(), accent) }
+            )
+            val barAt = with(density) { (headHeight - 90.dp).toPx() }
+            val solid by remember(barAt) { derivedStateOf { ((scroll.value - barAt) / 120f).coerceIn(0f, 1f) } }
+            ReaderBar(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth(), if (english) "$name $chapter" else "$name ${chapter}장", solid, chapel,
+                topInset = top, onBook = { picker = Picker.BOOKS }, onType = { showType = true }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = picked.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)), exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(160))
+        ) {
+            val shown = remember { mutableStateOf(picked) }
+            if (picked.isNotEmpty()) shown.value = picked
+            VersePalette(viewModel, shown.value, accent, onClear = ::clearPick, onStartStudy = onStartStudy)
+        }
+    }
+
+    if (showType) TypeSheet(viewModel, accent) { showType = false }
+
+    AnimatedVisibility(picker != Picker.NONE, enter = fadeIn(tween(240)), exit = fadeOut(tween(220))) {
+        val kind = remember { picker }
+        WindowGallery(
+            catalog, readChapters, window.bookId, chapter, startAtBook = kind == Picker.CHAPTERS,
+            onOpen = { entry, c -> picker = Picker.NONE; viewModel.goTo(entry.ko, c) },
+            onClose = { picker = Picker.NONE }
+        )
+    }
+}
+
+/** 창에서 벽으로 비껴든 빛. 본문 뒤라 글이 묻히지 않게 옅다. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCast(chapel: Chapel, light: androidx.compose.ui.graphics.ImageBitmap, area: Rect, strength: Float) {
+    drawSpill(chapel, light, Offset(area.left, area.top), area.width, area.height, .28f, strength)
+}
+
+@Composable
+private fun rememberLight(glass: GlassPicture?, pane: Pane, aspect: Float) =
+    remember(glass, pane, aspect) { glass?.let { blurredLight(it, paneCamera(pane, aspect)) } }
+
+/** 목록이 맨 위에서 얼마나 내려왔는지(px). 지나간 항목의 높이를 기억해 더한다. */
+@Composable
+private fun rememberScrollMeter(list: LazyListState): State<Float> {
+    val heights = remember(list) { HashMap<Int, Int>() }
+    return remember(list) {
+        derivedStateOf {
+            for (i in list.layoutInfo.visibleItemsInfo) heights[i.index] = i.size
+            var y = list.firstVisibleItemScrollOffset.toFloat()
+            for (i in 0 until list.firstVisibleItemIndex) y += heights[i] ?: 400
+            y
+        }
+    }
+}
+
+/** 화면이 보이는 동안의 시간을 세고, 떠날 때 읽기 기록을 남긴다. */
+@Composable
+private fun ReadingClock(viewModel: BibleViewModel) {
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.noteReaderTouched()
             while (true) {
                 delay(1000)
                 viewModel.incrementSessionTime()
             }
         }
     }
-
-    // 앱이 뒤로 가거나 리더 탭을 떠날 때 지금 장의 읽기 기록을 남긴다.
+    // 앱이 뒤로 가거나 리더를 떠날 때 지금 장의 읽기 기록을 남긴다.
     // 장을 바꿀 때의 기록은 ViewModel 이 위치를 바꾸기 직전에 남긴다.
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) viewModel.commitReadingSession()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) viewModel.commitReadingSession() }
+        owner.lifecycle.addObserver(observer)
         onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+            owner.lifecycle.removeObserver(observer)
             viewModel.commitReadingSession()
         }
     }
+}
 
-    // 검색 결과·메모에서 넘어온 절까지 스크롤한다. 그 장의 본문이 뜬 뒤에 한 번만.
-    LaunchedEffect(pendingScrollVerse, currentVerses) {
-        val target = pendingScrollVerse ?: return@LaunchedEffect
-        val index = verseItemIndex(currentVerses, target) ?: return@LaunchedEffect
-        listState.scrollToItem(index)
-        viewModel.consumePendingScroll()
-    }
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            Column(
-                modifier = Modifier
-                    .background(readTheme.bg)
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                // Formatting Controls Panel
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // Header title
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.MenuBook,
-                            contentDescription = "Bible Reader",
-                            tint = readTheme.text.copy(alpha = 0.8f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Veritas",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = readTheme.text,
-                            letterSpacing = 1.sp
-                        )
-                    }
-
-                    // Format adjustments
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        // Font decrease
-                        IconButton(
-                            onClick = { viewModel.changeReaderFontSize(-ReaderPreferences.FONT_SIZE_STEP) },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Text("A-", color = readTheme.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+@Composable
+private fun Scripture(
+    passages: List<Passage>,
+    list: LazyListState,
+    layouts: MutableMap<Int, Pair<SetText, TextLayoutResult>>,
+    mode: TranslationMode,
+    fontSize: Int,
+    accent: Color,
+    picked: Set<Int>,
+    onVerse: (BibleVerse) -> Unit,
+    diglot: Boolean,
+    padding: PaddingValues,
+    measure: Dp,
+    side: Dp = 0.dp,
+    head: @Composable () -> Unit,
+    foot: @Composable () -> Unit
+) {
+    val label = tr("reader_select_verse")
+    val selectLabel: (Int) -> String = { LanguageManager.fill(label, it) }
+    LazyColumn(state = list, contentPadding = padding, modifier = Modifier.fillMaxSize().testTag("scripture_list"), horizontalAlignment = Alignment.CenterHorizontally) {
+        item(key = "head") { head() }
+        items(passages, key = { it.key }) { passage ->
+            val body = Modifier.padding(horizontal = side).widthIn(max = measure).fillMaxWidth()
+            if (mode == TranslationMode.COMBINED) {
+                val verse = passage.verses.first()
+                Box(body.padding(top = if (verse.paragraphStart && verse.verse > 1) (fontSize * .9f).dp else 0.dp, bottom = (fontSize * .62f).dp)) {
+                    if (diglot) {
+                        val one = passage
+                        Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                            ScripturePassage(one, false, fontSize, accent, picked, selectLabel, onVerse, Modifier.weight(1f), onLayout = { s, l -> layouts[passage.key] = s to l })
+                            ScripturePassage(one, true, fontSize - 2, accent, picked, selectLabel, onVerse, Modifier.weight(1f), color = LocalChapel.current.soft)
                         }
-
-                        // Font increase
-                        IconButton(
-                            onClick = { viewModel.changeReaderFontSize(ReaderPreferences.FONT_SIZE_STEP) },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Text("A+", color = readTheme.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        // Theme Toggle cycle
-                        IconButton(
-                            onClick = {
-                                viewModel.setReaderTheme(
-                                    when (readTheme) {
-                                        ReadTheme.LIGHT -> ReadTheme.SEPIA
-                                        ReadTheme.SEPIA -> ReadTheme.COSMIC_NIGHT
-                                        ReadTheme.COSMIC_NIGHT -> ReadTheme.LIGHT
-                                    }.name
-                                )
-                            },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Palette,
-                                contentDescription = "Change Theme",
-                                tint = readTheme.text
-                            )
-                        }
-
-                        // Translation Toggle
-                        IconButton(
-                            onClick = {
-                                viewModel.setTranslationMode(
-                                    when (translationMode) {
-                                        TranslationMode.KOREAN -> TranslationMode.ENGLISH
-                                        TranslationMode.ENGLISH -> TranslationMode.COMBINED
-                                        TranslationMode.COMBINED -> TranslationMode.KOREAN
-                                    }.name
-                                )
-                            },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Translate,
-                                contentDescription = "Translation Mode",
-                                tint = readTheme.text
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Navigation Selectors Dropdowns
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Book selector
-                    Box(modifier = Modifier.weight(1.5f)) {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = readTheme.bg),
-                            border = BorderStroke(1.dp, readTheme.border),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showBookDropdown = true }
-                                .testTag("book_selector_card")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = getBookTranslation(currentBook, appLanguage, koToEn),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = readTheme.text
-                                )
-                                Icon(
-                                    imageVector = Icons.Filled.ArrowDropDown,
-                                    contentDescription = "Select Book",
-                                    tint = readTheme.text.copy(alpha = 0.7f)
-                                )
-                            }
-                        }
-
-                        DropdownMenu(
-                            expanded = showBookDropdown,
-                            onDismissRequest = { showBookDropdown = false },
-                            modifier = Modifier
-                                .background(readTheme.bg)
-                                .border(1.dp, readTheme.border)
-                                .width(180.dp)
-                                .align(Alignment.BottomStart)
-                        ) {
-                            availableBooks.forEach { book ->
-                                DropdownMenuItem(
-                                    text = { Text(getBookTranslation(book, appLanguage, koToEn), color = readTheme.text, fontWeight = FontWeight.SemiBold) },
-                                    onClick = {
-                                        viewModel.selectBook(book)
-                                        showBookDropdown = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    // Chapter selector
-                    Box(modifier = Modifier.weight(1f)) {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = readTheme.bg),
-                            border = BorderStroke(1.dp, readTheme.border),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showChapterDropdown = true }
-                                .testTag("chapter_selector_card")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (isEn) "Ch $currentChapter" else "${currentChapter}장",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = readTheme.text
-                                )
-                                Icon(
-                                    imageVector = Icons.Filled.ArrowDropDown,
-                                    contentDescription = "Select Chapter",
-                                    tint = readTheme.text.copy(alpha = 0.7f)
-                                )
-                            }
-                        }
-
-                        DropdownMenu(
-                            expanded = showChapterDropdown,
-                            onDismissRequest = { showChapterDropdown = false },
-                            modifier = Modifier
-                                .background(readTheme.bg)
-                                .border(1.dp, readTheme.border)
-                                .width(110.dp)
-                                .align(Alignment.BottomStart)
-                        ) {
-                            availableChapters.forEach { chap ->
-                                DropdownMenuItem(
-                                    text = { Text(if (isEn) "Ch $chap" else "${chap}장", color = readTheme.text, fontWeight = FontWeight.SemiBold) },
-                                    onClick = {
-                                        viewModel.selectChapter(chap)
-                                        showChapterDropdown = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    // Simple Live Session Study Timer display
-                    val mins = currentSessionSec / 60
-                    val secs = currentSessionSec % 60
-                    Surface(
-                        color = readTheme.text.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.padding(start = 4.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Timer,
-                                contentDescription = "Timer",
-                                tint = readTheme.text.copy(alpha = 0.7f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = String.format(Locale.getDefault(), "%02d:%02d", mins, secs),
-                                fontSize = 12.sp,
-                                color = readTheme.text,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        containerColor = readTheme.bg,
-        contentWindowInsets = WindowInsets.safeDrawing
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (currentVerses.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(24.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MenuBook,
-                            contentDescription = "No Scripture Loaded",
-                            tint = readTheme.text.copy(alpha = 0.3f),
-                            modifier = Modifier.size(64.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = tr(if (isBibleDownloaded) "reader_loading_title" else "reader_no_data_title"),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = readTheme.text,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = tr(if (isBibleDownloaded) "reader_loading_desc" else "reader_no_data_desc"),
-                            fontSize = 12.sp,
-                            color = readTheme.text.copy(alpha = 0.6f),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                        
-                        if (!isBibleDownloaded) {
-                            Spacer(modifier = Modifier.height(24.dp))
-                            val isDownloading by viewModel.isDownloading.collectAsState()
-                            if (isDownloading) {
-                                val downloadProgress by viewModel.downloadProgress.collectAsState()
-                                val downloadStatus by viewModel.downloadStatus.collectAsState()
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = downloadStatus,
-                                        fontSize = 11.sp,
-                                        color = readTheme.text.copy(alpha = 0.7f),
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    LinearProgressIndicator(
-                                        progress = { downloadProgress },
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.width(200.dp)
-                                    )
-                                }
-                            } else {
-                                Button(
-                                    onClick = { viewModel.downloadBibleData() },
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.testTag("reader_inline_download_button")
-                                ) {
-                                    Text(tr("reader_load_data_btn"))
-                                }
-                            }
-                        } else {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
+                    } else ParallelVerse(verse, false, fontSize, accent, picked, selectLabel, onVerse)
                 }
             } else {
-                // Scriptures List
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Chapter Heading Header Card
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = getBookTranslation(currentBook, appLanguage, koToEn),
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = readTheme.text,
-                                    letterSpacing = 2.sp
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "CHAPTER $currentChapter",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = readTheme.text.copy(alpha = 0.5f),
-                                    letterSpacing = 3.sp
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp, 2.dp)
-                                        .background(readTheme.text.copy(alpha = 0.2f))
-                                )
-                            }
-                        }
-                    }
-
-                    // Bible verses items list
-                    items(currentVerses, key = { it.id }) { verse ->
-                        val isHighlighted = verse.highlightColor != null
-                        val parsedColor = if (isHighlighted) {
-                            Color(android.graphics.Color.parseColor(verse.highlightColor))
-                        } else {
-                            Color.Transparent
-                        }
-                        val isSelected = verse.id in selectedVerseIds
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    color = when {
-                                        isSelected -> readTheme.text.copy(alpha = 0.07f)
-                                        isHighlighted -> parsedColor.copy(alpha = readTheme.toHighlightAlpha())
-                                        else -> Color.Transparent
-                                    },
-                                    shape = RoundedCornerShape(6.dp)
-                                )
-                                .border(
-                                    width = if (isSelected) 1.5.dp else 0.dp,
-                                    color = if (isSelected) readTheme.text.copy(alpha = 0.5f) else Color.Transparent,
-                                    shape = RoundedCornerShape(6.dp)
-                                )
-                                .clickable {
-                                    val a = selectionAnchor
-                                    when {
-                                        a == null -> {
-                                            // 첫 탭: anchor 와 target 동일 (단일 선택)
-                                            selectionAnchor = verse
-                                            selectionTarget = verse
-                                        }
-                                        a.id == verse.id && selectionTarget?.id == verse.id -> {
-                                            // 같은 절을 다시 탭 → 선택 해제
-                                            selectionAnchor = null
-                                            selectionTarget = null
-                                        }
-                                        else -> {
-                                            // 다른 절 탭 → 범위의 다른 끝 갱신
-                                            selectionTarget = verse
-                                        }
-                                    }
-                                }
-                                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
-                        ) {
-                            // 절 단위 highlight 는 본문 흐름이 끊기지 않도록 왼쪽 색상 막대로 표시
-                            if (isHighlighted) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(end = 8.dp, top = 2.dp, bottom = 2.dp)
-                                        .width(3.dp)
-                                        .fillMaxHeight()
-                                        .background(parsedColor, RoundedCornerShape(2.dp))
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.Top) {
-                                // 단락 시작 표시 (●) — 한글 개역 단락 감각을 따라간다.
-                                if (verse.paragraphStart) {
-                                    Text(
-                                        text = "●",
-                                        fontSize = (fontSize - 6).sp,
-                                        color = readTheme.text.copy(alpha = 0.7f),
-                                        modifier = Modifier.padding(end = 4.dp, top = 4.dp)
-                                    )
-                                }
-                                // Verse index indicator
-                                Text(
-                                    text = "${verse.verse} ",
-                                    fontSize = (fontSize - 2).sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isHighlighted) readTheme.text else readTheme.text.copy(alpha = 0.45f),
-                                    modifier = Modifier.padding(end = 6.dp)
-                                )
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    // Korean verse translation
-                                    if (translationMode == TranslationMode.KOREAN || translationMode == TranslationMode.COMBINED) {
-                                        Text(
-                                            text = verse.text,
-                                            fontSize = fontSize.sp,
-                                            lineHeight = (fontSize * 1.6).sp,
-                                            color = readTheme.text,
-                                            fontWeight = if (isHighlighted) FontWeight.Medium else FontWeight.Normal
-                                        )
-                                    }
-
-                                    // English translation
-                                    if (translationMode == TranslationMode.ENGLISH || translationMode == TranslationMode.COMBINED) {
-                                        if (translationMode == TranslationMode.COMBINED) Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = verse.textEn,
-                                            fontSize = (fontSize - 1).sp,
-                                            lineHeight = ((fontSize - 1) * 1.55).sp,
-                                            color = if (translationMode == TranslationMode.COMBINED) readTheme.text.copy(alpha = 0.75f) else readTheme.text,
-                                            fontWeight = if (isHighlighted) FontWeight.Medium else FontWeight.Normal
-                                        )
-                                    }
-                                }
-                            }
-                            }
-                        }
-                    }
-
-                    // Buffer bottom spacing to prevent cut offs
-                    item {
-                        Spacer(modifier = Modifier.height(100.dp))
-                    }
-                }
-            }
-
-            // Highlighting and Memo Option Palette popup
-            AnimatedVisibility(
-                visible = headlineVerse != null,
-                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-            ) {
-                if (headlineVerse != null && tailVerse != null) {
-                    val verse = headlineVerse
-                    // 범위 안에서 모든 절이 같은 색이면 그 색을 '현재 색'으로 보고, 섞여 있으면 null.
-                    val commonHighlightColor: String? = remember(selectedVerses) {
-                        val first = selectedVerses.firstOrNull()?.highlightColor
-                        if (selectedVerses.all { it.highlightColor == first }) first else null
-                    }
-                    val rangeLabel = if (isRangeSelection) {
-                        val bookText = if (isEn) verse.bookEn else verse.book
-                        "$bookText ${verse.chapter}:${verse.verse}-${tailVerse.verse} (${selectedVerses.size}${if (isEn) " verses" else "개 절"})"
-                    } else {
-                        "${if (isEn) verse.bookEn else verse.book} ${verse.chapter}:${verse.verse}"
-                    }
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
-                            .testTag("action_palette_card"),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            // Title header
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = rangeLabel,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                IconButton(
-                                    onClick = {
-                                        selectionAnchor = null
-                                        selectionTarget = null
-                                    },
-                                    modifier = Modifier.size(24.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = "Close Palette",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-
-                            // 다중 선택 안내 — 한 번 더 절을 탭하면 범위가 잡힌다는 힌트
-                            if (!isRangeSelection) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = if (isEn) "Tap another verse to make a range." else "다른 절을 탭하면 범위가 잡힙니다.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            // Color Highlight Dot picker Row
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceAround,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val colorsList = listOf(
-                                    "#E74C3C" to "Red",       // Warm Red
-                                    "#F1C40F" to "Yellow",    // Bright Yellow
-                                    "#2ECC71" to "Green",     // Pure Green
-                                    "#3498DB" to "Blue",      // sky Blue
-                                    "#9B59B6" to "Purple"     // Purple
-                                )
-
-                                colorsList.forEach { (colorHex, _) ->
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(android.graphics.Color.parseColor(colorHex)))
-                                            .border(
-                                                width = if (commonHighlightColor == colorHex) 2.dp else 0.dp,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                shape = CircleShape
-                                            )
-                                            .clickable {
-                                                selectedVerses.forEach { v ->
-                                                    viewModel.toggleHighlight(v.id, colorHex)
-                                                }
-                                            }
-                                    )
-                                }
-
-                                // Clear Highlight color selection
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), CircleShape)
-                                        .clickable {
-                                            selectedVerses.forEach { v ->
-                                                viewModel.toggleHighlight(v.id, null)
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.FormatColorReset,
-                                        contentDescription = "Clear Highlight",
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // 본문 기반 연구 세션 생성 진입 — 선택 범위를 그대로 다이얼로그에 전달
-                            Button(
-                                onClick = {
-                                    val range = ReaderStudyRange(
-                                        book = verse.book,
-                                        bookEn = verse.bookEn,
-                                        bookId = verse.bookId,
-                                        startChapter = verse.chapter,
-                                        startVerse = verse.verse,
-                                        endChapter = tailVerse.chapter,
-                                        endVerse = tailVerse.verse
-                                    )
-                                    selectionAnchor = null
-                                    selectionTarget = null
-                                    onStartStudy(range)
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("action_start_study_button"),
-                                contentPadding = PaddingValues(vertical = 12.dp)
-                            ) {
-                                Icon(Icons.Outlined.AutoStories, contentDescription = "Start Inductive Study")
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isEn) "Start inductive study from this passage" else "이 본문으로 귀납적 연구 시작",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // Functional action buttons: Memo, Share, Copy
-                            val shareChooserTitle = tr("reader_share_chooser")
-                            val copiedSingleMessage = tr("reader_copied_single")
-                            val copiedRangeMessage = tr("reader_copied_range")
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                // Add Memo / Study notes — 범위 선택일 땐 anchor 절에 기록
-                                Button(
-                                    onClick = {
-                                        noteInputText = ""
-                                        showNoteDialog = true
-                                    },
-                                    enabled = !isRangeSelection,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("action_memo_button"),
-                                    contentPadding = PaddingValues(vertical = 12.dp)
-                                ) {
-                                    Icon(Icons.Outlined.EditNote, contentDescription = "Memo")
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = if (isEn) "Note" else "메모 작성",
-                                        fontSize = 13.sp
-                                    )
-                                }
-
-                                // Native share verse(s)
-                                OutlinedButton(
-                                    onClick = {
-                                        val bookName = if (isEn) verse.bookEn else verse.book
-                                        val header = if (isRangeSelection) {
-                                            "[$bookName ${verse.chapter}:${verse.verse}-${tailVerse.verse}]"
-                                        } else {
-                                            "[$bookName ${verse.chapter}:${verse.verse}]"
-                                        }
-                                        val koBody = selectedVerses.joinToString("\n") { "${it.verse} ${it.text}" }
-                                        val enBody = selectedVerses.joinToString(" ") { it.textEn }
-                                        val shareText = "$header\n$koBody\n($enBody)\n\nFrom Veritas Bible Study App"
-                                        val sendIntent = Intent().apply {
-                                            action = Intent.ACTION_SEND
-                                            putExtra(Intent.EXTRA_TEXT, shareText)
-                                            type = "text/plain"
-                                        }
-                                        val shareIntent = Intent.createChooser(sendIntent, shareChooserTitle)
-                                        context.startActivity(shareIntent)
-                                        selectionAnchor = null
-                                        selectionTarget = null
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(vertical = 12.dp)
-                                ) {
-                                    Icon(Icons.Filled.Share, contentDescription = "Share")
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(tr("reader_share_btn"), fontSize = 13.sp)
-                                }
-
-                                // Fast Clip board copy
-                                OutlinedButton(
-                                    onClick = {
-                                        val bookName = if (isEn) verse.bookEn else verse.book
-                                        val header = if (isRangeSelection) {
-                                            "[$bookName ${verse.chapter}:${verse.verse}-${tailVerse.verse}]"
-                                        } else {
-                                            "[$bookName ${verse.chapter}:${verse.verse}]"
-                                        }
-                                        val body = selectedVerses.joinToString(" ") { it.text }
-                                        clipboardManager.setText(AnnotatedString("$header $body"))
-                                        viewModel.setOperationsMessage(
-                                            if (isRangeSelection) String.format(java.util.Locale.ROOT, copiedRangeMessage, selectedVerses.size)
-                                            else copiedSingleMessage
-                                        )
-                                        selectionAnchor = null
-                                        selectionTarget = null
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(vertical = 12.dp)
-                                ) {
-                                    Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy")
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(tr("reader_copy_btn"), fontSize = 13.sp)
-                                }
-                            }
-                        }
-                    }
-                }
+                ScripturePassage(
+                    passage, mode == TranslationMode.ENGLISH, fontSize, accent, picked, selectLabel, onVerse,
+                    body.padding(bottom = (fontSize * if (passage.verses.size == 1) .42f else .86f).dp),
+                    onLayout = { s, l -> layouts[passage.key] = s to l }
+                )
             }
         }
+        if (passages.isNotEmpty()) item(key = "foot") { Box(Modifier.padding(horizontal = side).widthIn(max = measure).fillMaxWidth()) { foot() } }
     }
+}
 
-    // Memo popup Input Dialog — 단일 절 선택일 때만 활성화됨
-    if (showNoteDialog) {
-        val memoVerse = headlineVerse
-        AlertDialog(
-            onDismissRequest = { showNoteDialog = false },
-            title = {
-                Text(
-                    text = "${if (isEn) memoVerse?.bookEn else memoVerse?.book} ${memoVerse?.chapter}:${memoVerse?.verse} " + (if (isEn) "note" else "메모"),
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                OutlinedTextField(
-                    value = noteInputText,
-                    onValueChange = { noteInputText = it },
-                    placeholder = { Text(if (isEn) "Write your notes, meditation, or commentary on this verse..." else "이 절에 대한 신앙 고백, 묵상 내용 혹은 해설을 입력해 보세요...") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp)
-                        .testTag("memo_input_field"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent
-                    )
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (memoVerse != null && noteInputText.trim().isNotEmpty()) {
-                            viewModel.saveNote(
-                                verseId = memoVerse.id,
-                                book = memoVerse.book,
-                                chapter = memoVerse.chapter,
-                                verse = memoVerse.verse,
-                                textContent = noteInputText.trim()
-                            )
-                        }
-                        showNoteDialog = false
-                        selectionAnchor = null
-                        selectionTarget = null
-                    },
-                    modifier = Modifier.testTag("confirm_save_memo")
-                ) {
-                    Text(tr("common_save"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNoteDialog = false }) {
-                    Text(if (isEn) "Cancel" else "취소")
-                }
-            }
+/** 책 이름과 장 번호. 떨어진 빛 위에 놓인다. */
+@Composable
+private fun ChapterTitle(
+    window: BookWindow, name: String, chapter: Int, accent: Color, read: Boolean,
+    onBook: () -> Unit, onChapter: () -> Unit, modifier: Modifier
+) {
+    val chapel = LocalChapel.current
+    Row(modifier, verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = tr("reader_choose_book"), onClick = onBook).testTag("book_selector_card").padding(bottom = 22.dp)) {
+            Text(tr(BookGroup.of(window.bookId).key), style = TextStyle(fontFamily = Ui, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = chapel.soft))
+            Spacer(Modifier.height(3.dp))
+            Text(
+                name, modifier = Modifier.semantics { heading() },
+                style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = if (name.length > 9) 24.sp else 32.sp, lineHeight = 40.sp, letterSpacing = (-.4).sp, color = chapel.ink)
+            )
+        }
+        val label = trf(if (read) "gallery_chapter_read_a11y" else "gallery_chapter_a11y", chapter)
+        Text(
+            chapter.toString(),
+            style = TextStyle(fontFamily = TitleLight, fontWeight = FontWeight.ExtraLight, fontSize = 118.sp, lineHeight = 122.sp, letterSpacing = (-5).sp, color = chapel.ink, textAlign = TextAlign.End),
+            modifier = Modifier.clickable(role = Role.Button, onClickLabel = tr("reader_choose_chapter"), onClick = onChapter)
+                .testTag("chapter_selector_card").semantics { contentDescription = label }
         )
     }
 }
 
-// 본문 흐름이 끊기지 않도록 배경 alpha 는 살짝만 (왼쪽 색상 막대가 주된 표식).
-fun ReadTheme.toHighlightAlpha(): Float = when (this) {
-    ReadTheme.LIGHT -> 0.12f
-    ReadTheme.SEPIA -> 0.14f
-    ReadTheme.COSMIC_NIGHT -> 0.10f
+@Composable
+private fun ReaderBar(
+    modifier: Modifier, title: String, solid: Float, chapel: Chapel, topInset: Dp = 0.dp,
+    onBook: () -> Unit, onType: () -> Unit
+) {
+    Box(modifier.drawBehind {
+        if (solid > 0f) drawRect(Brush.verticalGradient(0f to chapel.stone.copy(alpha = .97f * solid), .72f to chapel.stone.copy(alpha = .93f * solid), 1f to chapel.stone.copy(alpha = 0f)))
+    }.padding(top = topInset).height(66.dp)) {
+        if (topInset > 0.dp || title.isNotEmpty()) {
+            IconButton(onClick = onBook, modifier = Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 2.dp).testTag("reader_open_gallery")) {
+                ChapelGlyph(Glyph.WINDOW, chapel.ink)
+                Spacer(Modifier.semantics { contentDescription = "" })
+            }
+            Text(
+                title, maxLines = 1,
+                style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = chapel.ink),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp).alpha(solid)
+            )
+            IconButton(onClick = onType, modifier = Modifier.align(Alignment.TopEnd).padding(end = 4.dp, top = 2.dp).testTag("reader_open_type")) { ChapelGlyph(Glyph.TYPE, chapel.ink) }
+        } else Row {
+            IconButton(onClick = onBook, modifier = Modifier.testTag("reader_open_gallery")) { ChapelGlyph(Glyph.WINDOW, chapel.ink) }
+            IconButton(onClick = onType, modifier = Modifier.testTag("reader_open_type")) { ChapelGlyph(Glyph.TYPE, chapel.ink) }
+        }
+    }
+}
+
+/** 장의 끝: 이 장의 유리에 불을 켜고, 다음 장의 창으로 건너간다. */
+@Composable
+private fun ChapterEnd(viewModel: BibleViewModel, window: BookWindow, chapter: Int, read: Set<Int>, accent: Color) {
+    val chapel = LocalChapel.current
+    val english = isEnglishUi()
+    val windows = rememberWindows()
+    val catalog by viewModel.bookCatalog.collectAsState()
+    val chapters by viewModel.availableChapters.collectAsState()
+    val seconds by viewModel.currentSessionSeconds.collectAsState()
+    val lit = chapter in read
+    val next = remember(window.bookId, chapter, catalog, chapters) { viewModel.neighbour(1) }
+    val previous = remember(window.bookId, chapter, catalog, chapters) { viewModel.neighbour(-1) }
+    val glass by rememberGlass(window.bookId, thumb = true)
+    val glow by animateFloatAsState(if (lit) 1f else 0f, tween(900, easing = DawnEasing), label = "lit")
+    val mask = remember(glass, read, (glow * 24).toInt()) { glass?.mask { if (it == chapter) .22f + .78f * glow else if (it in read) .85f else .22f } }
+    Column(Modifier.fillMaxWidth().padding(top = 40.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ChapelWindow(glass, window, mask, ::wholeCamera, Modifier.width(92.dp).aspectRatio(.62f), inset = 5f)
+            Spacer(Modifier.width(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    trf("reader_read_of", window.chapters, read.size),
+                    style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 28.sp, color = chapel.ink)
+                )
+                Text(trf("reader_stayed", seconds / 60, seconds % 60), style = TextStyle(fontFamily = Ui, fontSize = 13.sp, lineHeight = 20.sp, color = chapel.soft))
+                Spacer(Modifier.height(12.dp))
+                StoneButton(tr(if (lit) "reader_mark_unread" else "reader_mark_read"), accent, primary = !lit, Modifier.testTag("mark_chapter_read")) {
+                    viewModel.setChapterRead(window.bookId, chapter, !lit)
+                }
+            }
+        }
+        Spacer(Modifier.height(36.dp))
+        next?.let { (entry, c) ->
+            val w = windows[entry.bookId] ?: return@let
+            val g by rememberGlass(entry.bookId, thumb = entry.bookId != window.bookId)
+            val label = if (english) "${entry.en} $c" else "${entry.ko} ${c}장"
+            val pane = w.panes[(c - 1).coerceIn(0, w.panes.lastIndex)]
+            Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { viewModel.goTo(entry.ko, c) }.testTag("next_chapter")) {
+                Canvas(Modifier.fillMaxWidth().height(148.dp)) {
+                    drawRect(Color.Black.copy(alpha = .8f))
+                    g?.let { drawGlass(it, null, cameraFor(pane.center, .92f, size.height / size.width), size) }
+                    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .35f), Color.Transparent, Color.Black.copy(alpha = .15f))))
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("reader_next"), style = TextStyle(fontFamily = Ui, fontSize = 13.sp, color = chapel.soft))
+                    Spacer(Modifier.width(10.dp))
+                    Text(label, style = TextStyle(fontFamily = Scripture, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = chapel.ink))
+                }
+            }
+        }
+        previous?.let { (entry, c) ->
+            Text(
+                trf("reader_previous", if (english) "${entry.en} $c" else "${entry.ko} ${c}장"),
+                style = TextStyle(fontFamily = Ui, fontSize = 14.sp, color = chapel.soft),
+                modifier = Modifier.clickable(role = Role.Button) { viewModel.goTo(entry.ko, c) }.padding(vertical = 14.dp).testTag("previous_chapter")
+            )
+        }
+    }
+}
+
+/** 본문이 아직 없을 때. */
+@Composable
+private fun EmptyReader(viewModel: BibleViewModel) {
+    val chapel = LocalChapel.current
+    val downloaded by viewModel.isBibleDownloaded.collectAsState()
+    val downloading by viewModel.isDownloading.collectAsState()
+    val progress by viewModel.downloadProgress.collectAsState()
+    val status by viewModel.downloadStatus.collectAsState()
+    Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        Text(tr(if (downloaded) "reader_loading_title" else "reader_no_data_title"), style = MaterialTheme.typography.titleMedium, color = chapel.ink, textAlign = TextAlign.Center)
+        if (!downloaded) {
+            Spacer(Modifier.height(8.dp))
+            Text(if (downloading) status else tr("reader_no_data_desc"), style = MaterialTheme.typography.bodyMedium, color = chapel.soft, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(20.dp))
+            if (downloading) LinearProgressIndicator(progress = { progress }, modifier = Modifier.width(220.dp))
+            else StoneButton(tr("reader_load_data_btn"), MaterialTheme.colorScheme.primary, true, Modifier.testTag("reader_inline_download_button")) { viewModel.downloadBibleData() }
+        }
+    }
 }
 
 /**

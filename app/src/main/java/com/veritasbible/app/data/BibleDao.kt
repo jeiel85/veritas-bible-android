@@ -24,6 +24,9 @@ interface BibleDao {
     @Query("SELECT * FROM bible_verses WHERE highlightColor IS NOT NULL")
     suspend fun getHighlightedVerses(): List<BibleVerse>
 
+    @Query("SELECT * FROM bible_verses WHERE highlightColor IS NOT NULL ORDER BY bookId ASC, chapter ASC, verse ASC")
+    fun getHighlightedVersesFlow(): Flow<List<BibleVerse>>
+
     /** 모든 하이라이트를 한 번에 지운다("모두 삭제"용). */
     @Query("UPDATE bible_verses SET highlightColor = NULL WHERE highlightColor IS NOT NULL")
     suspend fun clearAllHighlights()
@@ -45,9 +48,6 @@ interface BibleDao {
     @Query("SELECT bookId, chapter, verse FROM bible_verses")
     suspend fun getVerseKeys(): List<VerseKeyRow>
 
-    @Query("DELETE FROM bible_verses")
-    suspend fun deleteAllVerses()
-
     @Query("SELECT DISTINCT book FROM bible_verses ORDER BY bookId ASC")
     fun getAvailableBooksFlow(): Flow<List<String>>
 
@@ -61,6 +61,9 @@ interface BibleDao {
     @Query("SELECT book AS ko, bookEn AS en, bookId FROM bible_verses GROUP BY bookId ORDER BY bookId ASC")
     suspend fun getBookCatalog(): List<BookCatalogEntry>
 
+    @Query("SELECT bookId, MAX(chapter) AS chapters FROM bible_verses GROUP BY bookId")
+    suspend fun getChapterCounts(): List<ChapterCount>
+
     @Query("SELECT MAX(verse) FROM bible_verses WHERE book = :book AND chapter = :chapter")
     suspend fun getVerseCount(book: String, chapter: Int): Int?
 
@@ -71,6 +74,9 @@ interface BibleDao {
     @Query("SELECT COUNT(*) FROM bible_verses WHERE paragraphStart = 1")
     suspend fun countParagraphStarts(): Int
 }
+
+/** 책마다 장 수 1행. */
+data class ChapterCount(val bookId: Int, val chapters: Int)
 
 /** (책, 장, 절) 키 1행. */
 data class VerseKeyRow(

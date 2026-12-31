@@ -72,4 +72,12 @@ class ReadingSessionPolicyTest {
         assertEquals(0, outcome.chapters)
         assertEquals(5, outcome.creditedTotal)
     }
+
+    @Test
+    fun leavingTheScreenAlone_stopsTheClock() {
+        // 큰 글씨 한 화면을 천천히 읽는 동안은 자리를 비운 것이 아니다.
+        assertEquals(false, ReadingSessionPolicy.isAway(60))
+        assertEquals(false, ReadingSessionPolicy.isAway(ReadingSessionPolicy.AWAY_SECONDS))
+        assertEquals(true, ReadingSessionPolicy.isAway(ReadingSessionPolicy.AWAY_SECONDS + 1))
+    }
 }

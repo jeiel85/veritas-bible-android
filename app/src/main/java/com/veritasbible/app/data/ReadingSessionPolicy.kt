@@ -14,6 +14,11 @@ object ReadingSessionPolicy {
     /** 한 절을 읽은 것으로 인정하는 데 필요한 최소 시간. */
     const val SECONDS_PER_VERSE = 3L
 
+    /** 이만큼 화면을 만지지 않으면 자리를 비운 것으로 본다. 큰 글씨 한 화면을 천천히 읽고도 남는 시간이다. */
+    const val AWAY_SECONDS = 180L
+
+    fun isAway(idleSeconds: Long): Boolean = idleSeconds > AWAY_SECONDS
+
     data class Outcome(
         /** 이번에 새로 인정하는 절 수. */
         val verses: Int,

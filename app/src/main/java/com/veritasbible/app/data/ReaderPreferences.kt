@@ -28,6 +28,13 @@ class ReaderPreferences(private val prefs: SharedPreferences) {
             prefs.edit().putString(KEY_TRANSLATION_MODE, value).apply()
         }
 
+    /** 단락으로 잇지 않고 절마다 줄을 바꿀지. */
+    var verseByVerse: Boolean
+        get() = prefs.getBoolean(KEY_VERSE_BY_VERSE, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_VERSE_BY_VERSE, value).apply()
+        }
+
     val lastBook: String
         get() = prefs.getString(KEY_LAST_BOOK, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_BOOK
 
@@ -85,6 +92,7 @@ class ReaderPreferences(private val prefs: SharedPreferences) {
         private const val KEY_FONT_SIZE = "reader_font_size"
         private const val KEY_READER_THEME = "reader_theme"
         private const val KEY_TRANSLATION_MODE = "reader_translation_mode"
+        private const val KEY_VERSE_BY_VERSE = "reader_verse_by_verse"
         private const val KEY_LAST_BOOK = "reader_last_book"
         private const val KEY_LAST_CHAPTER = "reader_last_chapter"
         private const val KEY_CREDIT_DATE = "reading_credit_date"
