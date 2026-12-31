@@ -106,7 +106,7 @@ internal fun VersePalette(
                 IconButton(onClick = onClear) { Icon(Icons.Rounded.Close, tr("reader_clear_selection"), tint = chapel.ink) }
             }
             Spacer(Modifier.height(14.dp))
-            Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(end = 12.dp).widthIn(max = 460.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 HighlightGlass.forEachIndexed { i, (hex, color) ->
                     val on = common.equals(hex, ignoreCase = true)
                     val label = tr(ColorNames[i])
@@ -172,7 +172,7 @@ private fun NoteDialog(reference: String, onDismiss: () -> Unit, onSave: (String
     var text by rememberSaveable { mutableStateOf("") }
     val chapel = LocalChapel.current
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = chapel.raised,
+        onDismissRequest = onDismiss, modifier = Modifier.aboveKeyboard(), properties = TypingDialog, containerColor = chapel.raised,
         title = { Text(trf("reader_note_title", reference), style = MaterialTheme.typography.titleLarge) },
         text = {
             OutlinedTextField(

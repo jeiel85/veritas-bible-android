@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -19,7 +21,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.veritasbible.app.data.AppDatabase
 import com.veritasbible.app.data.ReadChapters
+import com.veritasbible.app.data.ReadingLog
 import java.lang.reflect.Modifier
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -89,6 +96,17 @@ class ScreensTest {
     private fun readSoFar(vararg books: Pair<Int, Int>) {
         val read = ReadChapters(prefs)
         for ((book, last) in books) for (chapter in 1..last) read.set(book, chapter, true)
+    }
+
+    /** 오늘까지 이레를 이어 읽은 기록. */
+    private fun readThisWeek() = runBlocking {
+        val key = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        AppDatabase.getDatabase(context).userDao().insertLogs(
+            listOf(18, 26, 12, 31, 22, 9, 24).mapIndexed { i, minutes ->
+                val day = Calendar.getInstance().apply { add(Calendar.DATE, i - 6) }
+                ReadingLog(dateString = key.format(day.time), countVerses = minutes * 5, countChapters = 0, sessionDurationSec = minutes * 60L)
+            }
+        )
     }
 
     @Test
@@ -177,8 +195,10 @@ class ScreensTest {
             assertEquals("시편", prefs.getString("reader_last_book", null))
             wait("passage_1")
             compose.waitUntil(20_000) { compose.onAllNodesWithTag("chapter_window").fetchSemanticsNodes().isEmpty() }
+            readThisWeek()
             tap("tab_dashboard")
             compose.onNodeWithTag("rose_done").assertIsDisplayed()
+            compose.waitUntil(20_000) { compose.onAllNodes(hasText("7") and hasAnyAncestor(hasTestTag("streak_tracker_card")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             shot("10_progress")
         }
         assertTrue(ReadChapters(prefs).all().getValue(1).size == 50)

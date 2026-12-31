@@ -142,7 +142,7 @@ private fun AnchorCell(label: String, ref: VerseRef, tag: String, onClick: () ->
 @Composable
 private fun VersePicker(viewModel: BibleViewModel, catalog: List<BookCatalogEntry>, initial: VerseRef, label: String, onCancel: () -> Unit, onPick: (VerseRef) -> Unit) {
     val chapel = LocalChapel.current
-    var step by remember { mutableIntStateOf(0) }
+    var step by remember { mutableIntStateOf(2) }
     var book by remember { mutableStateOf(catalog.firstOrNull { it.bookId == initial.bookId } ?: BookCatalogEntry(initial.book, initial.bookEn, initial.bookId)) }
     var chapter by remember { mutableIntStateOf(initial.chapter) }
     var verse by remember { mutableIntStateOf(initial.verse) }

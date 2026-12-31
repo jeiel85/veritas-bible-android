@@ -118,7 +118,7 @@ fun DashboardScreen(viewModel: BibleViewModel, modifier: Modifier = Modifier) {
         var text by remember { mutableStateOf((goal?.targetChapters ?: 50).toString()) }
         val value = text.toIntOrNull()?.takeIf { it in 1..99_999 }
         AlertDialog(
-            onDismissRequest = { editing = false }, containerColor = chapel.raised,
+            onDismissRequest = { editing = false }, modifier = Modifier.aboveKeyboard(), properties = TypingDialog, containerColor = chapel.raised,
             title = { Text(tr("dash_goal_title"), style = MaterialTheme.typography.titleLarge) },
             text = {
                 OutlinedTextField(

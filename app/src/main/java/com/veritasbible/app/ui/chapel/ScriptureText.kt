@@ -78,8 +78,10 @@ fun passageItemIndex(passages: List<Passage>, target: VerseTarget): Int? {
  * 화면에 짤 때만 쓰는 문장 부호 다듬기. 자료의 글자는 바꾸지 않는다.
  * 원문 자료가 여는 따옴표를 `로, 닫는 따옴표를 '로 적고 물음표 앞을 띄워 두어서다.
  */
-fun typeset(text: String): String =
-    text.replace('`', '‘').replace('\'', '’').replace(" ?", "?").replace(" !", "!").trim()
+fun typeset(text: String): String = quoted(text).replace(" ?", "?").replace(" !", "!").trim()
+
+/** 따옴표만 바꾼다. 글자 수가 그대로라 글자 번호로 적어 둔 연구 표시가 어긋나지 않는다. */
+fun quoted(text: String): String = text.replace('`', '‘').replace('\'', '’')
 
 /** 우리말 자료가 비어 있어 영어 본문이 대신 들어간 절인지. */
 fun missingKorean(verse: BibleVerse): Boolean = verse.text.none { it in '가'..'힣' }

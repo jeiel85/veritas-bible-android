@@ -70,7 +70,9 @@ import com.veritasbible.app.ui.chapel.Chapel
 import com.veritasbible.app.ui.chapel.LocalChapel
 import com.veritasbible.app.ui.chapel.Scripture
 import com.veritasbible.app.ui.chapel.Ui
+import com.veritasbible.app.ui.chapel.TypingDialog
 import com.veritasbible.app.ui.chapel.WholeWords
+import com.veritasbible.app.ui.chapel.aboveKeyboard
 import com.veritasbible.app.ui.chapel.drawShard
 import com.veritasbible.app.ui.chapel.lancetPath
 import com.veritasbible.app.ui.chapel.legible
@@ -398,7 +400,7 @@ internal fun StudyDialog(
     title: String, onDismiss: () -> Unit, dismissLabel: String = tr("common_cancel"),
     confirm: @Composable () -> Unit = {}, content: @Composable () -> Unit
 ) = AlertDialog(
-    onDismissRequest = onDismiss, containerColor = LocalChapel.current.raised,
+    onDismissRequest = onDismiss, modifier = Modifier.aboveKeyboard(), properties = TypingDialog, containerColor = LocalChapel.current.raised,
     title = { Text(title, style = MaterialTheme.typography.titleLarge) }, text = content, confirmButton = confirm,
     dismissButton = { TextButton(onDismiss) { Text(dismissLabel) } }
 )

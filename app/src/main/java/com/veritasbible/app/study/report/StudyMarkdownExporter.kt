@@ -145,8 +145,8 @@ class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
         markups: List<StudyMarkup>,
         links: List<StudyMarkupLink>
     ) {
-        markups.groupBy { "${it.chapter}:${it.verse}" }
-            .toSortedMap()
+        markups.sortedWith(compareBy({ it.chapter }, { it.verse }, { it.startOffset }))
+            .groupBy { "${it.chapter}:${it.verse}" }
             .forEach { (ref, list) ->
                 appendLine("- **$ref**")
                 list.forEach { m ->
@@ -232,13 +232,15 @@ class StudyMarkdownExporter(private val labels: Labels = Labels.KO) {
 
         fun writeChildren(parentId: String?, indent: Int) {
             byParent[parentId].orEmpty().forEach { node ->
-                val pad = "  ".repeat(indent)
+                // 화면에서는 부모 없이 깊이만 골라 적는다.
+                val depth = maxOf(indent, node.level)
+                val pad = "  ".repeat(depth)
                 val range = node.verseRange?.let { " ($it)" } ?: ""
                 appendLine("$pad- ${escape(node.title)}$range")
                 if (!node.summary.isNullOrBlank()) {
                     appendLine("$pad  - ${escape(node.summary)}")
                 }
-                writeChildren(node.id, indent + 1)
+                writeChildren(node.id, depth + 1)
             }
         }
         writeChildren(null, 0)

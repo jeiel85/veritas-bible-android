@@ -17,10 +17,10 @@ PAGE = {"reader": "02_reader", "corridor": "06_corridor", "rose": "10_progress",
 
 def put(names, folder):
     folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.glob("*.png"):
+    for old in folder.glob("[0-9][0-9]_*.*"):
         old.unlink()
     for i, name in enumerate(names, 1):
-        Image.open(SHOTS / f"{name}.png").convert("RGB").save(folder / f"{i:02d}_{name.split('_', 1)[1]}.png", optimize=True)
+        Image.open(SHOTS / f"{name}.png").convert("RGB").save(folder / f"{i:02d}_{name.split('_', 1)[1]}.jpg", quality=93, subsampling=0, optimize=True)
 
 
 if __name__ == "__main__":

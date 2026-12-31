@@ -134,7 +134,9 @@ private fun Unwritten(viewModel: BibleViewModel, title: String, body: String, on
 private fun Memo(note: Note, bookId: Int, reference: String, onOpen: () -> Unit, onDelete: () -> Unit) {
     val chapel = LocalChapel.current
     val pattern = tr("notes_date_pattern")
-    val day = remember(note.createdAt, pattern) { SimpleDateFormat(pattern, Locale.getDefault()).format(Date(note.createdAt)) }
+    // 달 이름이 기기 언어가 아니라 앱 언어를 따르게 한다.
+    val locale = if (isEnglishUi()) Locale.ENGLISH else Locale.KOREAN
+    val day = remember(note.createdAt, pattern, locale) { SimpleDateFormat(pattern, locale).format(Date(note.createdAt)) }
     val light = rememberWindows()[bookId]?.let { chapel.legible(it.accent) } ?: MaterialTheme.colorScheme.primary
     Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().clickable(role = Role.Button, onClickLabel = tr("notes_go_to_verse"), onClick = onOpen).padding(vertical = 16.dp).testTag("note_item_card_${note.id}")) {
         PaneWindow(bookId, note.chapter, Modifier.width(46.dp).height(74.dp))

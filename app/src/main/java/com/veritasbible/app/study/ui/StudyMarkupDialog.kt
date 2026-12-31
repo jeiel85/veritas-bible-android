@@ -33,14 +33,15 @@ import androidx.compose.ui.window.DialogProperties
 import com.veritasbible.app.data.BibleVerse
 import com.veritasbible.app.study.data.MarkType
 import com.veritasbible.app.ui.chapel.LocalChapel
+import com.veritasbible.app.ui.chapel.aboveKeyboard
 import com.veritasbible.app.ui.screens.StoneButton
 import com.veritasbible.app.ui.tr
 
 /** 벽에서 한 겹 나온 큰 판. 고를 것이 많은 물음에 쓴다. 아래 단추 줄은 늘 보인다. */
 @Composable
 internal fun StoneSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, buttons: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) =
-    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier.padding(horizontal = 14.dp, vertical = 20.dp).widthIn(max = 620.dp).fillMaxWidth(), shape = RoundedCornerShape(4.dp), color = LocalChapel.current.raised) {
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(modifier.aboveKeyboard().padding(horizontal = 14.dp, vertical = 20.dp).widthIn(max = 620.dp).fillMaxWidth(), shape = RoundedCornerShape(4.dp), color = LocalChapel.current.raised) {
             Column {
                 Text(title, Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp).semantics { heading() }, style = headline(21, LocalChapel.current.ink, 1.4f))
                 content()

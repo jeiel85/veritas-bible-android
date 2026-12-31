@@ -73,6 +73,7 @@ import com.veritasbible.app.ui.chapel.drawShard
 import com.veritasbible.app.ui.chapel.legible
 import com.veritasbible.app.ui.chapel.missingKorean
 import com.veritasbible.app.ui.chapel.scriptureStyle
+import com.veritasbible.app.ui.chapel.quoted
 import com.veritasbible.app.ui.chapel.typeset
 import com.veritasbible.app.ui.isEnglishUi
 import com.veritasbible.app.ui.screens.Choice
@@ -214,7 +215,7 @@ private fun VerseBlock(
             )
             Column(Modifier.weight(1f)) {
                 Text(
-                    verse.text, style = scriptureStyle(fontSize, false, chapel.ink),
+                    quoted(verse.text), style = scriptureStyle(fontSize, false, chapel.ink),
                     onTextLayout = { layout = it },
                     modifier = Modifier
                         .onPlaced { at -> root[0]?.takeIf { it.isAttached }?.let { r -> layout?.let { l -> place(r.localPositionOf(at, Offset.Zero), l) } } }

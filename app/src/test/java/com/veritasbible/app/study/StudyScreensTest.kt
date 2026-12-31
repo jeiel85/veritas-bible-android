@@ -32,6 +32,7 @@ import com.veritasbible.app.study.data.LinkType
 import com.veritasbible.app.study.data.MarkType
 import com.veritasbible.app.study.data.StudyMarkup
 import com.veritasbible.app.study.ui.StudyStep
+import com.veritasbible.app.ui.chapel.quoted
 import com.veritasbible.app.util.LanguageManager
 import java.lang.reflect.Modifier
 import kotlinx.coroutines.flow.first
@@ -105,7 +106,7 @@ class StudyScreensTest {
 
     /** 본문에서 [word] 가 놓인 자리를 손끝으로 누른다. */
     private fun touch(verseText: String, word: String) {
-        val node = compose.onNode(hasText(verseText))
+        val node = compose.onNode(hasText(quoted(verseText)))
         val layouts = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val box = layouts.single().getBoundingBox(verseText.indexOf(word))
@@ -186,7 +187,7 @@ class StudyScreensTest {
     fun english_hasNoKoreanOutsideTheScripture() = openStudy(
         "EN", "LIGHT", "LIGHT", { StudySample.repository(db).createSession("Night visit", "요한복음", "John", 43, 3, 1, 3, 15).id }
     ) { john ->
-        val scripture = runBlocking { db.bibleDao().getVersesByBookChapter("요한복음", 3) }.map { it.text }.toSet()
+        val scripture = runBlocking { db.bibleDao().getVersesByBookChapter("요한복음", 3) }.map { quoted(it.text) }.toSet()
         val hangul = Regex("[가-힣ㄱ-ㅎ]")
         fun texts(node: SemanticsNode): List<String> = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
             node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + listOfNotNull(node.config.getOrNull(SemanticsProperties.StateDescription)) +

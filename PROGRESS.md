@@ -11,8 +11,12 @@
 - 백업: `VB2.` 형식(AES-256-GCM, PBKDF2-HMAC-SHA256 21만 회)으로 저장. 1.8.5 형식은 파이썬으로 만든 고정 자료로 열리는지 시험함(`BackupCipherTest`).
 - 성경 본문 자료(`bible.json`)는 고치지 않음. 한국어 빈 절 114개는 출처 원문과 대조하지 못해 그대로 두고 화면에서 영어 본문을 보여 줌.
 - 없앤 것: 본문 자료 삭제(Purge) 단추. 하이라이트가 사라지고 연구 표시가 절에서 떨어지는데 얻는 것이 없었음.
+- 연구: `StudyDetailScreen.kt` 한 파일(3천여 줄)을 본문·단계·패널로 나누고 새 화면으로 옮김. 연구 DAO의 `REPLACE`는 부모 행을 지웠다 넣으며 딸린 기록까지 지워서 `@Upsert`로 바꿈(표와 스키마는 그대로).
+- 상태 보존: 읽던 자리·고른 절·쓰던 메모를 저장 상태로 옮기고, 만든 백업은 파일을 고르는 동안 ViewModel이 들고 있게 함.
+- 보고서: 표시를 본문 순서로 놓고, 개요 깊이를 살리고, PDF에 Markdown 기호가 남지 않게 함.
+- 스토어 그림: `tools/store/screenshots.py`가 화면 시험 그림에서 휴대전화 8장·태블릿 3장을 만듦. 1.x 화면 그림은 지움.
 - Gradle 래퍼 9.3.1 → 9.5.1: 9.3.1은 이 PC에서 `settings.gradle.kts` 컴파일이 실패함.
-- 시험 추가: `BackupCipherTest`, `BackupFileTest`, `ReadChaptersTest`, `PassageTest`, `ChapelLogicTest`(66권 장 수, 유리마다 누를 수 있는지, 벽마다 글자 대비 4.5), `ScreensTest`(앱을 통째로 띄워 첫 실행부터 설정까지).
+- 시험 추가: `BackupCipherTest`, `BackupFileTest`, `ReadChaptersTest`, `PassageTest`, `ChapelLogicTest`(66권 장 수, 유리마다 누를 수 있는지, 벽마다 글자 대비 4.5), `ScreensTest`·`StudyScreensTest`(앱을 통째로 띄워 첫 실행부터 설정까지, 연구 아홉 단계와 본문 표시·잇기), `StudyReportTextTest`, 돌려도 자리·고른 절이 남는지, 덮어쓰지 않고 되살릴 때 뒤에 적은 연구가 남는지.
 - 버전 `2.0.0` / versionCode `11`. `docs/releases/v2.0.0.md`, `play_store/release_notes/v2.0.0.txt` 작성.
 
 ## 2026-12-26 - 완성도 점검 결함 수정 및 v1.8.5 릴리즈 준비 (#67)

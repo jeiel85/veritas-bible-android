@@ -14,8 +14,8 @@ Play Console: <https://play.google.com/console/>
 | 릴리즈 노트 (한·영) | `~/Desktop/veritas-bible-v1.0.0-release-notes.txt` |
 | 앱 아이콘 512×512 | `play_store/assets/play_store_icon_512.png` |
 | 피처 그래픽 1024×500 | `play_store/assets/feature_graphic_1024x500.png` |
-| 휴대전화 스크린샷 8장 | `play_store/screenshots/phone/*.png` (1080×2160) |
-| 태블릿 스크린샷 3장 | `play_store/screenshots/tablet/*.png` (2560×1600) |
+| 휴대전화 스크린샷 8장 | `play_store/screenshots/phone/*.jpg` (1080×2160) |
+| 태블릿 스크린샷 3장 | `play_store/screenshots/tablet/*.jpg` (2560×1600) |
 | 개인정보 처리방침 URL | <https://jeiel85.github.io/veritas-bible/privacy.html> |
 | 한국어 등록정보 | `play_store/listing/ko-KR/` |
 | 영어 등록정보 | `play_store/listing/en-US/` |

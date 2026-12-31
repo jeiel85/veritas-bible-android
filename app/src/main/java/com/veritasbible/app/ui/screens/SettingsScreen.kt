@@ -134,7 +134,7 @@ private fun ExportDialog(viewModel: BibleViewModel, onSave: () -> Unit, onDismis
     val chooser = tr("backup_share_btn")
     val noPicker = tr("backup_no_picker")
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = chapel.raised,
+        onDismissRequest = onDismiss, modifier = Modifier.aboveKeyboard(), properties = TypingDialog, containerColor = chapel.raised,
         title = { Text(tr("backup_export_title"), style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -198,7 +198,7 @@ private fun ImportDialog(viewModel: BibleViewModel, onDismiss: () -> Unit) {
         if (uri != null) viewModel.readBackupFile(uri) { fromFile = it }
     }
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = chapel.raised,
+        onDismissRequest = onDismiss, modifier = Modifier.aboveKeyboard(), properties = TypingDialog, containerColor = chapel.raised,
         title = { Text(tr("backup_import_title"), style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
